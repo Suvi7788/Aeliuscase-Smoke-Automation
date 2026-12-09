@@ -37,14 +37,14 @@ class RecordPanel {
         expect(invalid, `Form has invalid fields: ${invalid.join(', ')}`).toEqual([]);
     }
 
-    // Click Save, wait for the create call matched by isCreateRequest(request), assert success and panel closed
+    // Click Save, wait for the API call matched by isCreateRequest(request), assert success and panel closed
     async saveAndVerify(isCreateRequest, what) {
         await this.expectNoInvalidFields();
         const [response] = await Promise.all([
             this.page.waitForResponse(r => isCreateRequest(r.request())),
             this.saveBtn.click(),
         ]);
-        expect(response.ok(), `Create ${what} API ${response.url()} returned ${response.status()}`).toBeTruthy();
+        expect(response.ok(), `${what} API ${response.url()} returned ${response.status()}`).toBeTruthy();
         await expect(this.root).toBeHidden();
         return response;
     }

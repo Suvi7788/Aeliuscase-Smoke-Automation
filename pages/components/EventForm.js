@@ -24,6 +24,8 @@ class EventForm {
         this.CalculateDays = page.locator('input[formcontrolname="calculateDays"]');
         this.Description = page.locator(descriptionFiled);
         this.SaveBtn = page.getByRole('button', { name: 'Save', exact: true });
+        // Edit panel (title 'Edit Event - ID <n>')
+        this.editPanel = new RecordPanel(page, page.getByRole('heading', { name: /Edit Event - ID \d+/ }));
     }
 
     async fillEventForm(caseNo, Subject, Assignee, Description, daysFromNow = 1) {
@@ -65,6 +67,25 @@ class EventForm {
     // Assert the saved event subject is listed on the current screen
     async verifyEventListed(subject) {
         await expect(this.page.getByText(subject).first()).toBeVisible();
+    }
+
+    // Replace the description of the opened event with exactly the given (unique) text. The form loads the event
+    // asynchronously: wait for the original text first so the new text is not overwritten.
+    async editEventDescription(updatedDescription, originalDescription) {
+        await this.editPanel.expectOpen();
+        const editor = this.editPanel.root.locator('.ql-editor');
+        await expect(editor).toContainText(originalDescription);
+        await editor.fill(updatedDescription);
+        await expect(editor).toContainText(updatedDescription);
+        await this.editPanel.untickTimeRecording('Record time for this Event');
+        await expect(this.editPanel.saveBtn).toBeEnabled();
+    }
+
+    // Save an EDITED event: EventService.update() = PUT {baseApiUrl}/CaseEvent; asserts success and panel closed
+    async saveEditedEvent() {
+        return this.editPanel.saveAndVerify(
+            req => req.method() === 'PUT' && /\/api\/CaseEvent\/?$/i.test(new URL(req.url()).pathname),
+            'event update');
     }
 
     async editEventForm(Assignee, Description) {

@@ -1,15 +1,25 @@
+const { taskList, eventList } = require('../components/RecordList');
 const { expect } = require('@playwright/test');
 const { EventForm } = require("../components/EventForm");
 const { BasePage } = require('../BasePage');
 const endpoints = require('../../config/endpoints');
 const routes = require('../../config/routes');
 const { CaseTabs } = require('./CaseTabs');
+const { NoteList } = require('../components/NoteList');
 
 
 class CaseDashboardSection extends BasePage {
     constructor(page) {
         super(page)
         this.page = page;
+        // Records are always located by their unique text (never the first row on the page)
+        // Case Tasks tile: virtual-scroll table without search, newest tasks rendered last
+        this.taskList = taskList(page, {
+            scrollArea: page.locator('div').filter({ has: page.getByText('Case Tasks (') }).filter({ has: page.getByRole('table') }).last(),
+        });
+        this.eventList = eventList(page, {
+            scrollArea: page.locator('div').filter({ has: page.getByText('Upcoming Events (') }).filter({ has: page.getByRole('table') }).last(),
+        });
         this.container = this.page.getByText('Case Number: |');
         this.AddEventBtn = this.page.locator('button[ptooltip="Create New Event"]');
         this.AddTaskBtn = this.page.locator('button[ptooltip="Create New Task"]');
@@ -43,6 +53,7 @@ class CaseDashboardSection extends BasePage {
         this.noteDeleteBtn = this.page.locator("//button[@ptooltip='Delete Note']").first();
         this.deleteNoteConfirmButton = this.page.getByRole('button', { name: 'Proceed' });
         this.caseTabs = new CaseTabs(page);
+        this.noteList = new NoteList(page, page.getByRole('textbox', { name: 'Search Notes' }));
     }
 
     //!!!!!NEED TO GET CSS ID TO VERIFY
@@ -175,28 +186,26 @@ class CaseDashboardSection extends BasePage {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Event updated successfully.' })).toBeVisible();
     }
 
-    async viewNote() {
-        await this.noteOptions.click();
-        await this.noteViewBtn.click();
+    // Act on the note identified by its unique text (previously the first note on the page)
+    async viewNote(noteText) {
+        await this.noteList.view(noteText);
     }
 
 
-    async navigateToEditNote() {
-        await this.noteOptions.click();
-        await this.noteEditBtn.click();
+    async navigateToEditNote(noteText) {
+        await this.noteList.edit(noteText);
     }
 
     async verifyEditNote() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Record successfully updated' })).toBeVisible();
     }
 
-    async deleteNote() {
-        await this.noteDeleteBtn.click();
-        await this.deleteNoteConfirmButton.click();
+    async deleteNote(noteText) {
+        await this.noteList.delete(noteText);
     }
 
-    async verifyDeleteNote() {
-        await expect(this.page.locator('div.p-toast-detail', { hasText: 'Record successfully updated' })).toBeVisible();
+    async verifyDeleteNote(noteText) {
+        await this.noteList.expectNotListed(noteText);
     }
 
     async verifyNegotiationNoteDeleted() {

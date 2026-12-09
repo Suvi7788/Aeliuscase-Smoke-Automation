@@ -1,3 +1,4 @@
+const { taskList, eventList } = require('./components/RecordList');
 const { EventForm } = require("./components/EventForm");
 const { expect } = require('@playwright/test');
 const { CaseCreationPage } = require("./CaseCreationPage");
@@ -22,6 +23,9 @@ class FirmDashboardPage extends BasePage {
 
 
         this.page = page;
+        // Records are always located by their unique text (never the first row on the page)
+        this.taskList = taskList(page, { cards: true });
+        this.eventList = eventList(page, { cards: true });
         // Redesigned dashboard: 'New Event' quick-action button
         this.AddEventBtn = page.getByRole('button', { name: /New Event/ });
         this.createCaseBtn = page.locator(createCaseBtn);

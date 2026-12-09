@@ -3,6 +3,7 @@ const { expect } = require("@playwright/test");
 const routes = require('../../config/routes');
 const endpoints = require('../../config/endpoints');
 const { BasePage } = require('../BasePage');
+const { NoteList } = require('../components/NoteList');
 
 
 class SettlementNotesSection {
@@ -19,6 +20,8 @@ class SettlementNotesSection {
         this.printSettlementNoteListBtn = page.getByRole('button', { name: 'Print Notes' })
         this.printBtn = page.locator('button[label="Print"]');
         this.basePage = new BasePage(page);
+        // Row-level View/Edit/Delete on a note identified by its unique text
+        this.noteList = new NoteList(page);
         
     }
 

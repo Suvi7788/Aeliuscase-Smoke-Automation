@@ -20,14 +20,22 @@ class TaskForm {
         this.editBtn = page.getByRole('button', { name: 'Edit', exact: true });
         this.TaskSubject = page.locator('p').filter({ hasText: 'Test Automation Task - Description' }).first();
         this.panel = new RecordPanel(page, page.locator('p-autocomplete[formcontrolname="caseTaskAssigneeId"]'));
+        // Edit panel (title 'Edit Task'); the create panel above has no such title
+        this.editPanel = new RecordPanel(page, page.getByText('Edit Task', { exact: true }));
     }
 
-    async fillTaskForm(caseNo, Subject, Assignee, Description) {
+    // View panel of one task: its toolbar reads 'Task : <subject> - <status>' with Edit / Close buttons
+    viewToolbar(subject) {
+        return this.page.getByRole('toolbar').filter({ hasText: `Task : ${subject}` });
+    }
+
+    // daysFromNow: due date = today + N days ('Calculate days'); the firm dashboard tile lists only today's tasks
+    async fillTaskForm(caseNo, Subject, Assignee, Description, daysFromNow = 5) {
         await this.panel.expectOpen();
         await this.Subject.fill(Subject);
         await this.Assignee.fill(Assignee);
         await this.AssigneeValue.click();
-        await this.CalculateDays.fill("5");
+        await this.CalculateDays.fill(String(daysFromNow));
         await this.Description.fill(Description);
         // Choosing an assignee ticks 'Record time for this Task', which makes 'Hours *' mandatory
         await this.panel.untickTimeRecording('Record time for this Task');
@@ -50,15 +58,39 @@ class TaskForm {
         await this.SaveBtn.click();
     }
 
-    async navigateToEdit() {
-        await this.editBtn.click();
+    async navigateToEdit(subject) {
+        await this.viewToolbar(subject).getByRole('button', { name: 'Edit', exact: true }).click();
     }
 
-    async editTaskDetails(updatedDetails) {
-        await this.Description.fill(updatedDetails);
+    // Replace the description with exactly the given (unique) text. The form loads the task asynchronously:
+    // wait for the original text first so the new text is not overwritten.
+    async editTaskDetails(updatedDescription, originalDescription) {
+        await this.editPanel.expectOpen();
+        const editor = this.editPanel.root.locator('.ql-editor');
+        await expect(editor).toContainText(originalDescription);
+        await editor.fill(updatedDescription);
+        await expect(editor).toContainText(updatedDescription);
+        await this.editPanel.untickTimeRecording('Record time for this Task');
+        await expect(this.editPanel.saveBtn).toBeEnabled();
     }
 
-    async verifyTaskView() {
-        await expect(this.TaskSubject).toBeVisible();
+    // Save an EDITED task: CaseTaskService.update() = PUT {baseApiUrl}/CaseTask; asserts success and panel closed
+    async saveEditedTask() {
+        return this.editPanel.saveAndVerify(
+            req => req.method() === 'PUT' && /\/api\/CaseTask\/?$/i.test(new URL(req.url()).pathname),
+            'task update');
+    }
+
+    // The view panel shows this task: subject in its toolbar and the expected description
+    async verifyTaskView(subject, description) {
+        const toolbar = this.viewToolbar(subject);
+        await expect(toolbar).toBeVisible();
+        const viewPanel = this.page.locator('div').filter({ has: toolbar }).filter({ hasText: description }).last();
+        await expect(viewPanel).toBeVisible();
+    }
+
+    async closeTaskView(subject) {
+        await this.viewToolbar(subject).getByRole('button', { name: 'Close', exact: true }).click();
+        await expect(this.viewToolbar(subject)).toBeHidden();
     }
 } module.exports = { TaskForm };

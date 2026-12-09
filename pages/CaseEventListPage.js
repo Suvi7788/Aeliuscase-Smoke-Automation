@@ -1,3 +1,4 @@
+const { eventList } = require('./components/RecordList');
 const { EventForm } = require("./components/EventForm");
 const { expect } = require("@playwright/test");
 const { BasePage } = require('./BasePage');
@@ -8,6 +9,8 @@ class CaseEventListPage extends BasePage {
     constructor(page) {
         super(page);
         this.page = page;
+        // Records are always located by their unique text (never the first row on the page)
+        this.eventList = eventList(page);
         this.eventForm = new EventForm(page);
 
         const addEventBtn = "//button[@ptooltip='Create Event']";

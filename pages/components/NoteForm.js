@@ -24,6 +24,8 @@ class NoteForm {
         // sidebar/inline handling, time-recording untick and API-verified save live in RecordPanel
         this.panel = new RecordPanel(page, page.getByRole('checkbox', { name: 'Record time for this Note' }));
         this.createPanel = this.panel.root;
+        // Edit panel (title 'Edit Note - ID <n>'): its time checkbox is unlabelled, so identify it by the title
+        this.editPanel = new RecordPanel(page, page.getByText(/^Edit Note - ID \d+/));
 
     }
     async fillNoteForm(Description) {
@@ -97,12 +99,33 @@ class NoteForm {
         await this.fillMessageForm(noteData.caseNo, noteData.user, noteData.Details);
     }
 
-    async verifyNoteView() {
+    // The view panel ('View Note - ID <n>') must show the selected note's own text
+    async verifyNoteView(noteText) {
         await expect(this.noteViewVerify).toBeVisible();
+        const viewPanel = this.page.locator('div')
+            .filter({ has: this.noteViewVerify })
+            .filter({ has: this.page.getByText(noteText) })
+            .last();
+        await expect(viewPanel).toBeVisible();
     }
 
-    async editNote(updatedDescription) {
-        await this.Description.fill(updatedDescription + Date.now());
+    // Replace the note text with exactly the given (unique) text so the result can be verified.
+    // The edit form loads the note asynchronously and re-renders: wait for the original text first,
+    // otherwise the new text is overwritten and Save stays disabled.
+    async editNote(updatedDescription, originalDescription) {
+        await this.editPanel.expectOpen();
+        const editor = this.editPanel.root.locator('.ql-editor');
+        await expect(editor).toContainText(originalDescription);
+        await editor.fill(updatedDescription);
+        await expect(editor).toContainText(updatedDescription);
+        await expect(this.editPanel.saveBtn).toBeEnabled();
+    }
+
+    // Save an EDITED note: waits for PUT {baseApiUrl}/CaseNote, asserts success and that the panel closed
+    async saveEditedNote() {
+        return this.editPanel.saveAndVerify(
+            req => req.method() === 'PUT' && /\/api\/CaseNote\/?$/i.test(new URL(req.url()).pathname),
+            'note update');
     }
 
     async assigneeClickCaseDashboard() {

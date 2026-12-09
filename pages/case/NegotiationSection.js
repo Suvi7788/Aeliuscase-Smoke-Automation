@@ -1,10 +1,13 @@
 const { Page } = require("@playwright/test");
 require("./CaseSummarySection");
 const { expect } = require("@playwright/test");
+const { NoteList } = require("../components/NoteList");
 
 class NegotiationSection {
     constructor(page) {
         this.page = page;
+        // Row-level View/Edit/Delete on a note identified by its unique text
+        this.noteList = new NoteList(page);
         this.negotiationSelectTypeDropdown = page.locator('p-dropdown[placeholder="Select Type"]');
         this.negotiationSelectTypeDropdownSelectSettlement = page.getByRole('option', { name: 'Settlement' })
         this.amountInput = page.locator('input#amountInput');

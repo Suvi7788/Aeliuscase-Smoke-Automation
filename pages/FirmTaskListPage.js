@@ -1,3 +1,4 @@
+const { taskList } = require('./components/RecordList');
 const { expect } = require('@playwright/test');
 const { BasePage } = require('./BasePage');
 const endpoints = require('../config/endpoints');
@@ -7,6 +8,8 @@ class FirmTaskListPage extends BasePage {
     constructor(page) {
         super(page)
         this.page = page;
+        // Records are always located by their unique text (never the first row on the page)
+        this.taskList = taskList(page, { searchBox: page.getByRole('textbox', { name: 'Search Task' }) });
         this.AddTaskBtn = page.locator("//button[@ptooltip='Create New Task']");
         this.taskSubject = page.getByText('Test Automation Task - Subject').first();
         this.printOptionDropdown = page.getByRole('combobox', { name: 'Option' });

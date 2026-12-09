@@ -7,8 +7,11 @@ const { CaseDashboardSection } = require('../../../pages/case/CaseDashboardSecti
 const SettlementSection = require("../../../pages/case/SettlementSection");
 const SettlementNotesSection = require("../../../pages/case/SettlementNotesSection");
 const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
+const NegotiationSection = require("../../../pages/case/NegotiationSection");
 const settlementData = require("../../../data/settlementData.json");
 const caseData = require("../../../data/caseData.json");
+const { uniqueNote, createOwnNote } = require("../../utils/noteSetup");
+
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
@@ -21,8 +24,9 @@ test.describe('View Note', () => {
         const noteForm = new NoteForm(page);
         await menu.searchForCase(caseData.caseNo);
         await caseTabs.open('notes');
-        await caseNoteListPage.viewNote();
-        await noteForm.verifyNoteView();
+        const noteText = await createOwnNote(page, () => caseNoteListPage.openNoteForm(), 'View Note List', caseNoteListPage.noteList);
+        await caseNoteListPage.viewNote(noteText);
+        await noteForm.verifyNoteView(noteText);
     });
 
     test('View Note from Note Tile ', async ({ page }) => {
@@ -30,8 +34,9 @@ test.describe('View Note', () => {
         const caseDashboardSection = new CaseDashboardSection(page);
         const noteForm = new NoteForm(page);
         await menu.searchForCase(caseData.caseNo);
-        await caseDashboardSection.viewNote();
-        await noteForm.verifyNoteView();
+        const noteText = await createOwnNote(page, () => caseDashboardSection.openNoteForm(), 'View Note Tile', caseDashboardSection.noteList);
+        await caseDashboardSection.viewNote(noteText);
+        await noteForm.verifyNoteView(noteText);
     });
     
     test('View Settlement Note @smoke', async ({ page }) => {
@@ -41,12 +46,12 @@ test.describe('View Note', () => {
         const caseSummarySection = new CaseSummarySection(page);
         await caseSummarySection.hoverOverInjuryDetails();
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openSettlementNotes();
         const settlementNotesSection = new SettlementNotesSection(page);
-        await settlementNotesSection.clickOptions(); // need to change this locator form devloper
-        await settlementNotesSection.clickview();
-        await settlementNotesSection.verifyViewNote();
+        const noteText = await createOwnNote(page, () => settlementNotesSection.openAddNewSettlementNote(), 'View Settlement Note');
+        await settlementNotesSection.noteList.view(noteText);
+        await new NoteForm(page).verifyNoteView(noteText);
     })
 
     test('View Negotiation Note @smoke', async ({ page }) => {
@@ -56,12 +61,12 @@ test.describe('View Note', () => {
         const caseSummarySection = new CaseSummarySection(page);
         await caseSummarySection.hoverOverInjuryDetails();
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openNotHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openNegotiations();
-        const settlementNotesSection = new SettlementNotesSection(page);
-        await settlementNotesSection.clickOptions(); // need to change this locator form devloper
-        await settlementNotesSection.clickview();
-        await settlementNotesSection.verifyViewNote();
+        const negotiationSection = new NegotiationSection(page);
+        const noteText = await createOwnNote(page, () => negotiationSection.openAddNewNegotiationNote(), 'View Negotiation Note');
+        await negotiationSection.noteList.view(noteText);
+        await new NoteForm(page).verifyNoteView(noteText);
     })
 
 });

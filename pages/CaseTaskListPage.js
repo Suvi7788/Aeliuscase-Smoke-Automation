@@ -1,3 +1,4 @@
+const { taskList } = require('./components/RecordList');
 const { TaskForm } = require("./components/TaskForm");
 const { expect } = require("@playwright/test");
 const { BasePage } = require('./BasePage');
@@ -8,6 +9,8 @@ class CaseTaskListPage extends BasePage {
     constructor(page) {
         super(page);
         this.page = page;
+        // Records are always located by their unique text (never the first row on the page)
+        this.taskList = taskList(page, { searchBox: page.getByRole('textbox', { name: 'Search Task' }) });
         this.taskForm = new TaskForm(page);
 
         const addTaskBtn = "//button[@ptooltip='Create New Task']";
