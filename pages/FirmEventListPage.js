@@ -27,7 +27,7 @@ class FirmEventListPage extends BasePage {
     async createFirmEventListEvent(caseNo, Subject, Assignee, Description) {
         await this.openEventForm();
         await this.eventForm.fillEventForm(caseNo, Subject, Assignee, Description);
-        await this.eventForm.submitEventForm();
+        await this.eventForm.saveNewEvent();
         await this.verifyEventCreation();
     }
 

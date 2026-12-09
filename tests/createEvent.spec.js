@@ -16,24 +16,43 @@ test.beforeEach(async ({ page }) => {
 });
 
 
+// Clearly identifiable, unique subject and description per run/entry point. Assignee is the automation
+// account only (eventData.AssigneeValue); events are scheduled 1 day ahead.
+// Event subject rules (UAT): max 80 characters, no '[', ']' or '_' (Save silently does nothing otherwise).
+const uniqueEvent = (entryPoint) => {
+    const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '');   // e.g. 20261209064327123
+    const tag = `- ${entryPoint} - ${stamp}`;
+    return { subject: `${eventData.Subject} ${tag}`, description: `${eventData.Description} ${tag}` };
+};
+
 test.describe('Event Creation', () => {
     test('Create Firm Dashboard Event', async ({ page }) => {
         const firmDashboardPage = new FirmDashboardPage(page);
-        await firmDashboardPage.createFirmDashboardEvent(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
+        const eventForm = new EventForm(page);
+        const { subject, description } = uniqueEvent('Firm Dashboard');
+        await firmDashboardPage.createFirmDashboardEvent(eventData.caseNo, subject, eventData.Assignee, description);
+        await eventForm.verifyEventListed(subject);
     })
 
     test('Create Case Dashboard Event', async ({ page }) => {
         const menu = new Menu(page);
         const caseDashboardSection = new CaseDashboardSection(page);
         await menu.searchForCase(eventData.caseNo);
-        await caseDashboardSection.createCaseDashboardEvent(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
+        const eventForm = new EventForm(page);
+        const { subject, description } = uniqueEvent('Case Dashboard');
+        await caseDashboardSection.createCaseDashboardEvent(eventData.caseNo, subject, eventData.Assignee, description);
+        // The Upcoming Events tile renders the event's details row (description), not the full subject
+        await eventForm.verifyEventListed(description);
     })
 
     test('Create Firm Event List Event', async ({ page }) => {
         const firmEventListPage = new FirmEventListPage(page);
         const menu = new Menu(page);
         await menu.navigate("calendar","firmEventList");
-        await firmEventListPage.createFirmEventListEvent(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
+        const eventForm = new EventForm(page);
+        const { subject, description } = uniqueEvent('Firm Event List');
+        await firmEventListPage.createFirmEventListEvent(eventData.caseNo, subject, eventData.Assignee, description);
+        await eventForm.verifyEventListed(subject);
     })
 
 
@@ -44,7 +63,10 @@ test.describe('Event Creation', () => {
         await menu.searchForCase(eventData.caseNo);
         await caseOverview.caseTabs.open('calendar');
 
-        await caseEventListPage.createCaseEventListEvent(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
+        const eventForm = new EventForm(page);
+        const { subject, description } = uniqueEvent('Case Event List');
+        await caseEventListPage.createCaseEventListEvent(eventData.caseNo, subject, eventData.Assignee, description);
+        await eventForm.verifyEventListed(subject);
     })
 
 test('Create Event From Case List', async ({ page }) => {
@@ -52,9 +74,11 @@ test('Create Event From Case List', async ({ page }) => {
     const casePage = new CasePage(page);
     const menu = new Menu(page);
     await menu.navigate("case","recentCases");
-    await casePage.openCaseListOption(caseListOptions.addEvent);
-    await eventForm.fillEventForm(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
-    await eventForm.submitEventForm();
+    // Target the automation case explicitly (previously used whichever case was listed first)
+    await casePage.openCaseListOptionFor(eventData.caseNo, caseListOptions.addEvent);
+    const { subject, description } = uniqueEvent('Case List');
+    await eventForm.fillEventForm(eventData.caseNo, subject, eventData.Assignee, description);
+    await eventForm.saveNewEvent();
     await casePage.verifyEventCreation();
 })
 
@@ -66,8 +90,10 @@ test('Create Event From Case List', async ({ page }) => {
         const caseOverview = new CaseOverviewPage(page);
         await caseOverview.caseTabs.open('activity');
         await caseActivitySection.openAddEventForm();
-        await eventForm.fillEventForm(eventData.caseNo, eventData.Subject, eventData.Assignee, eventData.Description);
-        await eventForm.submitEventForm();
+        const { subject, description } = uniqueEvent('Case Activity');
+        await eventForm.fillEventForm(eventData.caseNo, subject, eventData.Assignee, description);
+        await eventForm.saveNewEvent();
+        // Activity tab lists audit entries: rely on API status + panel closed + toast
         await caseActivitySection.verifyEventCreation();
     })
 

@@ -31,6 +31,15 @@ class FirmTaskListPage extends BasePage {
         await this.gotoAndWaitForAPI(routes.taskList, endpoints.GetTaskList);
     }
 
+    // Filter the task list server-side (list is lazy-loaded oldest-first, so new tasks are not on the first page)
+    async searchTask(text) {
+        const searchBox = this.page.getByRole('textbox', { name: 'Search Task' });
+        await Promise.all([
+            this.page.waitForResponse(r => r.url().includes('/api/CaseTask/GetTaskMainList') && r.url().includes('searchText=')),
+            searchBox.fill(text).then(() => searchBox.press('Enter')),
+        ]);
+    }
+
     async viewAddedTask() {
         await this.taskSubject.click();
     }

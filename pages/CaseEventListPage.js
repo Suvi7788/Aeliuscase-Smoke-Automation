@@ -20,14 +20,14 @@ class CaseEventListPage extends BasePage {
         this.eventSubject = page.getByText('Subject', { exact: true });
     }
     async openEventForm() {
-        await this.waitForAPIResponse(endpoints.caseEventList);
+        // (removed wait for the event-list API: it often completed before the wait started and then timed out)
         await this.AddEventBtn.click();
     }
 
     async createCaseEventListEvent(caseNo, Subject, Assignee, Description) {
         await this.openEventForm();
         await this.eventForm.fillEventForm(caseNo, Subject, Assignee, Description);
-        await this.eventForm.submitEventForm();
+        await this.eventForm.saveNewEvent();
         await this.verifyEventCreation();
     }
 

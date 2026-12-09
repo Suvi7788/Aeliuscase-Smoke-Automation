@@ -22,7 +22,8 @@ class FirmDashboardPage extends BasePage {
 
 
         this.page = page;
-        this.AddEventBtn = page.locator(addEventBtn);
+        // Redesigned dashboard: 'New Event' quick-action button
+        this.AddEventBtn = page.getByRole('button', { name: /New Event/ });
         this.createCaseBtn = page.locator(createCaseBtn);
         this.AddMessageBtn = page.locator(addMessageBtn);
         this.messageButton = this.page.locator(messageButton).first();
@@ -46,8 +47,8 @@ class FirmDashboardPage extends BasePage {
         this.messageForm = new MessageForm(page);
 
         // tasks
-        const addTaskBtn = "//button[@ptooltip='Create New Task']";
-        this.AddTaskBtn = page.locator(addTaskBtn);
+        // Redesigned dashboard: 'New Task' quick-action button (old 'Create New Task' tooltip button removed)
+        this.AddTaskBtn = page.getByRole('button', { name: /New Task/ });
         this.taskSubject = page.getByText('Test Automation Task - Subject').first();
         this.eventRow = page.locator('td').filter({ hasText: /Normal|High|Low/ }).first();
 
@@ -80,7 +81,7 @@ class FirmDashboardPage extends BasePage {
         // await this.page.waitForSelector(this.AddEventBtn);
         await this.openEventForm();
         await this.eventForm.fillEventForm(caseNo, Subject, Assignee, Description, daysFromNow);
-        await this.eventForm.submitEventForm();
+        await this.eventForm.saveNewEvent();
         await this.verifyEventCreation();
     }
 

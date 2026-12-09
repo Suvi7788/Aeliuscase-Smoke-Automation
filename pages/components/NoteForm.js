@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { RecordPanel } = require('./RecordPanel');
 
 class NoteForm {
     constructor(page) {
@@ -19,30 +20,20 @@ class NoteForm {
 
         this.ClickAssigneeValueDashboard = page.getByRole('option', { name: 'Automation User' });
 
-        // Create-note panel (title: 'Create Note' / 'New Settlement Note' / 'New Negotiations Note').
-        // Opens as a sidebar on the dashboard but inline (split view) on the Notes tab, so scope to the
-        // innermost container holding both the Save toolbar and the note's time-recording field.
-        this.createPanel = page.locator('div')
-            .filter({ has: page.getByRole('toolbar').filter({ has: page.getByRole('button', { name: 'Save', exact: true }) }) })
-            .filter({ has: page.getByRole('checkbox', { name: 'Record time for this Note' }) })
-            .last();
-        this.createPanelSaveBtn = this.createPanel.getByRole('button', { name: 'Save', exact: true });
-        // Ticked by default; makes 'Hours *' mandatory and would also create a time/billing entry
-        this.recordTimeCheckbox = this.createPanel.getByRole('checkbox', { name: 'Record time for this Note' });
+        // Create-note panel (title: 'Create Note' / 'New Settlement Note' / 'New Negotiations Note'), shared
+        // sidebar/inline handling, time-recording untick and API-verified save live in RecordPanel
+        this.panel = new RecordPanel(page, page.getByRole('checkbox', { name: 'Record time for this Note' }));
+        this.createPanel = this.panel.root;
 
     }
     async fillNoteForm(Description) {
-        await expect(this.createPanel).toBeVisible();
+        await this.panel.expectOpen();
         await this.Description.fill(Description);
         await this.disableTimeRecording();
     }
 
     async disableTimeRecording() {
-        // PrimeNG renders the real checkbox input visually hidden: read state from it, toggle via the visible label
-        if (await this.recordTimeCheckbox.count() && await this.recordTimeCheckbox.isChecked()) {
-            await this.createPanel.getByText('Record time for this Note', { exact: true }).click();
-            await expect(this.recordTimeCheckbox).not.toBeChecked();
-        }
+        await this.panel.untickTimeRecording('Record time for this Note');
     }
 
     async submitNoteForm() {
@@ -51,13 +42,9 @@ class NoteForm {
 
     // Save a NEW note: waits for the create API call, asserts it succeeded and the panel closed
     async saveNewNote() {
-        const [response] = await Promise.all([
-            this.page.waitForResponse(r => r.request().method() === 'POST' && /note/i.test(new URL(r.url()).pathname)),
-            this.createPanelSaveBtn.click(),
-        ]);
-        expect(response.ok(), `Create note API ${response.url()} returned ${response.status()}`).toBeTruthy();
-        await expect(this.createPanel).toBeHidden();
-        return response;
+        return this.panel.saveAndVerify(
+            req => req.method() === 'POST' && /note/i.test(new URL(req.url()).pathname),
+            'note');
     }
 
     // Assert the saved note text is listed on the current screen

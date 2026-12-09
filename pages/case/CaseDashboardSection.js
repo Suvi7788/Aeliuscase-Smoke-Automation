@@ -54,21 +54,21 @@ class CaseDashboardSection extends BasePage {
 
     //Open Event Form From Case Dashboard
     async openEventForm() {
-        await this.waitForAPIResponse(endpoints.caseEventList);
+        // (removed wait for the event-list API: it often completed before the wait started and then timed out)
         await this.AddEventBtn.click();
     }
 
     async createCaseDashboardEvent(caseNo, Subject, Assignee, Description) {
         await this.openEventForm();
         await this.eventForm.fillEventForm(caseNo, Subject, Assignee, Description);
-        await this.eventForm.submitEventForm();
+        await this.eventForm.saveNewEvent();
         await this.verifyEventCreation();
     }
 
     async verifyEventCreation() {
-        await this.waitForAPIResponse(endpoints.createEvent);
+        // Create API status is asserted in EventForm.saveNewEvent(); waiting for it here raced with the response
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Event added successfully.' })).toBeVisible();
-        this.page.waitForURL(/case-overview/);
+        await expect(this.page).toHaveURL(/case-overview/);
 
     }
 
