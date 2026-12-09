@@ -14,7 +14,8 @@ class NoteForm {
         this.addTaskAssigneeMessageList = page.locator('p-calendar[formcontrolname="taskDate"] input[role="combobox"]');
 
         this.addTaskAssigneefill = page.locator("//input[@role='searchbox']");
-        this.noteViewVerify = page.getByText('View Note ');
+        // View dialog header is 'View Note - ID <n>' ('View Note' alone also matches the Options menu item)
+        this.noteViewVerify = page.getByText(/^View Note - ID \d+/);
 
         this.ClickAssigneeValueDashboard = page.getByRole('option', { name: 'Automation User' });
 

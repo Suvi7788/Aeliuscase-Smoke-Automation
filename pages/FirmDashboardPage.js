@@ -19,9 +19,6 @@ class FirmDashboardPage extends BasePage {
         const editMessageBtn = "//span[normalize-space()='Edit Message']";
         const deleteMessageBtn = "//button[@ptooltip='Delete Message']//span[@class='p-button-icon pi pi-trash']";
         const deleteConfermationMsg = "//span[normalize-space()='Proceed']";
-        const msgPrintBtn = "//span[i[contains(@class,'pi-print')]]";
-        const eventPrintBtn = "//span[i[contains(@class,'pi-print')]]";
-        const taskPrintBtn = "//span[i[contains(@class,'pi-print')]]";
 
 
         this.page = page;
@@ -35,9 +32,12 @@ class FirmDashboardPage extends BasePage {
         this.editMessageBtn = this.page.locator(editMessageBtn).first();
         this.deleteMessageBtn = this.page.locator(deleteMessageBtn).first();
         this.deleteConfermationMsg = this.page.locator(deleteConfermationMsg).first();
-        this.msgPrintBtn = this.page.locator(msgPrintBtn).first();
-        this.eventPrintBtn = this.page.locator(eventPrintBtn).first();
-        this.taskPrintBtn = this.page.locator(taskPrintBtn).first();
+        // Redesigned dashboard: each tile has a "Print" dropdown (PrimeNG combobox) scoped to its tile header
+        // Legacy message-tile print icon (Messages tile no longer on the UAT dashboard; kept for printMessage.spec)
+        this.msgPrintBtn = page.locator("//span[i[contains(@class,'pi-print')]]").first();
+        this.taskPrintBtn = this.tilePrintDropdown('Upcoming Tasks (');
+        this.eventPrintBtn = this.tilePrintDropdown('Upcoming Events (');
+        this.printPeriodOption = page.getByRole('option', { name: 'This Week', exact: true });
 
 
 
@@ -53,7 +53,8 @@ class FirmDashboardPage extends BasePage {
 
         //  event list verification selectors
         this.eventRow = page.locator('td').filter({ hasText: /Normal|High|Low/ }).first();
-        this.taskSectionTitle = page.getByText('Upcoming Tasks (');
+        // 'Upcoming Tasks (' also appears in the top menubar; use the tile's own link
+        this.taskSectionTitle = page.getByText('View all tasks', { exact: false });
         this.eventSectionTitle = page.getByText('Upcoming Events (');
         this.messageSectionTitle = page.getByText('Messages (');
         this.recentCasesTitle = page.locator('app-cases-dashboard').getByText('Recent Cases');
@@ -66,7 +67,8 @@ class FirmDashboardPage extends BasePage {
         this.eventSubject = page.getByText('Subject', { exact: true });
 
         // recent case tile
-        this.openCase = page.locator('tr[data-p-selectable-row="true"]').first();
+        // Recent Cases tile is now a list of "<caseNo> · <client> vs <party>" entries (no table rows)
+        this.openCase = page.locator('app-cases-dashboard').getByText(/^\s*\S+ · .+ vs /).first();
 
     }
 
@@ -93,6 +95,15 @@ class FirmDashboardPage extends BasePage {
     }
 
 
+
+    // Innermost container holding both the tile header and its Print dropdown
+    tilePrintDropdown(tileTitle) {
+        return this.page.locator('div')
+            .filter({ has: this.page.getByText(tileTitle) })
+            .filter({ has: this.page.getByRole('combobox', { name: 'Print' }) })
+            .last()
+            .getByRole('combobox', { name: 'Print' });
+    }
 
     async openCaseForm() {
         await this.createCaseBtn.click();
@@ -160,7 +171,8 @@ class FirmDashboardPage extends BasePage {
 
     //Verify Print Button
     async verifyPrintButtonVisible() {
-        await expect(this.msgPrintBtn).toBeVisible();
+        await expect(this.taskPrintBtn).toBeVisible();
+        await expect(this.eventPrintBtn).toBeVisible();
     }
     //Message Print
     async openMsgPrintviewPopup() {
@@ -205,10 +217,12 @@ class FirmDashboardPage extends BasePage {
 
     async openEventPrintviewPopup() {
         await this.eventPrintBtn.click();
+        await this.printPeriodOption.click();
     }
 
     async openTaskPrintviewPopup() {
         await this.taskPrintBtn.click();
+        await this.printPeriodOption.click();
     }
 
     async deleteTask() {

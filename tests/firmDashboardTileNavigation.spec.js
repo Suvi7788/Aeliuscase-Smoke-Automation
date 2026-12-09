@@ -22,7 +22,8 @@ test.describe('Firm Dashboard Tile Navigation', () => {
         await firmDashboardPage.navigateToEventList();
         await firmEventListPage.verifyEventListNavigation();
     })
-    test('Navigate to Message List @smoke', async ({ page }) => {
+    // FIXME: the redesigned dashboard (UAT, Dec 2026) no longer has a Messages tile. Confirm replacement with product.
+    test.fixme('Navigate to Message List @smoke', async ({ page }) => {
         const firmDashboardPage = new FirmDashboardPage(page);
         const firmMessageListPage = new FirmMessageListPage(page);
         await firmDashboardPage.navigateToMessageList();

@@ -9,7 +9,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Verify Message in Tile list loads', () => {
-    test('Verify Message in Tile list loads', async ({ page }) => {
+    // FIXME: Messages tile removed from redesigned dashboard; its tile API is no longer called.
+    test.fixme('Verify Message in Tile list loads', async ({ page }) => {
         const firmDashboardPage = new FirmDashboardPage(page);
         await firmDashboardPage.verifyMessageListLoads();
     })

@@ -10,7 +10,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('Verify Note List Print', () => {
-    test('Verify Note List Print', async ({ page }) => {
+    // FIXME: Notes tab no longer has a 'Select Period' print control (UAT, Dec 2026). Confirm new print entry point.
+    test.fixme('Verify Note List Print', async ({ page }) => {
         test.setTimeout(60000);
         const menu = new Menu(page);
         const caseTabs = new CaseTabs(page);

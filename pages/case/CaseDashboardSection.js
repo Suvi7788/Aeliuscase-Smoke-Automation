@@ -135,7 +135,8 @@ class CaseDashboardSection extends BasePage {
     }
 
     async navigateToEventList() {
-        await this.eventSectionTitle.click();
+        // At 1280px the tile's 'Type' filter overlaps the centre of the header text; click its start as a user would
+        await this.eventSectionTitle.click({ position: { x: 10, y: 5 } });
     }
     async navigateToNoteList() {
         await this.noteSectionTitle.click();

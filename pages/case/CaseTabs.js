@@ -30,7 +30,8 @@ class CaseTabs {
       letters: page.getByRole('textbox', { name: 'Search Letters' }),
       tasks: page.getByRole('button', { name: 'Deleted Task' }),
       calendar: page.getByText('Calendar View', { exact: true }),
-      settlement: page.getByRole('button', { name: 'PD Ratings' }),
+      // 'PD Ratings' button is only present when ratings exist ('Add PD Ratings' otherwise); use the panel heading
+      settlement: page.getByText('Settlement Details', { exact: true }),
     };
 
     // Route indicators

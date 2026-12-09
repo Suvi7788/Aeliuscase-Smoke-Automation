@@ -12,7 +12,8 @@ class LettersSection {
         this.viewLetterTemplateVerify = this.page.getByRole('button', { name: 'Word' });
         this.downloadLetter = this.page.getByRole('menuitem', { name: 'Download the Letter' })
         this.downloadLetterVerify = this.page.getByText('is downloaded successfully');
-        this.clickDownloadComposedLetter = page.locator('button:has(.pi-download)').first();
+        // 33 pi-download buttons exist on the Letters tab; target the composed-letter download explicitly
+        this.clickDownloadComposedLetter = page.locator('[ptooltip="Click to download this document"]').first();
         this.deleteComposeLetterClick = this.page.locator('button[ptooltip="Click to delete letter"]').first();
         this.deleteConfermYes = page.locator('.p-confirm-dialog-accept')
 

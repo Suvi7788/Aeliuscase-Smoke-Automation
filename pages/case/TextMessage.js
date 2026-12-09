@@ -9,7 +9,8 @@ class TextMessage {
         this.sendMessageBtn = page.getByRole('button', { name: 'Send' });
         this.verifySuccessMsgConfirm = page.locator('div.p-toast-detail', { hasText: 'Create new conversation successfully' });
         this.contactListBtn = page.getByRole('button', { name: 'Contact List' });
-        this.contactListVerify = page.locator('button.p-button-icon-only.p-button-sm:has(.pi-comments)');
+        // Contact List view shows a 'Messages List' toggle back to conversations
+        this.contactListVerify = page.getByRole('button', { name: 'Messages List' });
     }
     async addNewTextMessage() {
         await this.textMessageBtn.click();
