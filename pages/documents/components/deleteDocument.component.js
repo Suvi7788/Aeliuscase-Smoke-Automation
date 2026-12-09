@@ -1,20 +1,9 @@
 const { expect } = require("@playwright/test");
+// Deleting documents is scoped to automation-owned documents: see DocumentList.delete (inbox lists)
+// and CaseDocsSection.deleteOwn (case Docs tab). The former first-row deleteDocument() was removed.
 export class DeleteDocumentComponent {
     constructor(page) {
         this.page = page;
-        this.deleteBtn = page.locator('button[ptooltip="Delete"]').first();
-        this.deleteConfirmBtn = page.getByRole('button', { name: 'Proceed' })
-        this.deleteLetterTemplateBtn = page.locator('button:has(.pi-trash):not([disabled])').first();
-    }
-
-    async deleteDocument() {
-        await this.deleteBtn.click();
-        await this.deleteConfirmBtn.click();
-    }
-
-    async deleteLetterTemplate() {
-        await this.deleteLetterTemplateBtn.click();
-        await this.deleteConfirmBtn.click();
     }
 
     async verifyBatchScanDeleteSuccess() {

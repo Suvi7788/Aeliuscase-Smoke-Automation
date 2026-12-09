@@ -16,7 +16,8 @@ test.describe('Verify Message in Tile list loads', () => {
     })
     test('Verify Message List loads', async ({ page }) => {
         const firmMessageListPage = new FirmMessageListPage(page);
-        await firmMessageListPage.verifyMessageInMessageList();
+        await firmMessageListPage.open();
+        await firmMessageListPage.verifyMessageListNavigation();
     })
 })
 

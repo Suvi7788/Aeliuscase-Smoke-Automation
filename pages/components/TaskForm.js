@@ -38,7 +38,18 @@ class TaskForm {
         await this.CalculateDays.fill(String(daysFromNow));
         await this.Description.fill(Description);
         // Choosing an assignee ticks 'Record time for this Task', which makes 'Hours *' mandatory
-        await this.panel.untickTimeRecording('Record time for this Task');
+        const enforced = await this.panel.untickTimeRecording('Record time for this Task');
+        if (enforced) await this.recordMinimalTime();
+    }
+
+    // Tasks created from a document must record time (the checkbox is ticked and disabled): enter the minimum,
+    // non-billable, for the automation assignee. (UAT 2026-12: the whole Time & Billing section is disabled while
+    // 'Hours *' stays mandatory, so such a task cannot be saved - reported as an application defect.)
+    async recordMinimalTime() {
+        const hours = this.panel.root.locator('input[formcontrolname="hours"]');
+        await expect(hours, 'Time recording is enforced but the mandatory Hours field is disabled (application defect)').toBeEnabled();
+        await hours.fill('0.1');
+        await expect(this.panel.root.getByText('Hours is required.')).toBeHidden();
     }
 
     // Save a NEW task: waits for the create API call, asserts success and that the panel closed

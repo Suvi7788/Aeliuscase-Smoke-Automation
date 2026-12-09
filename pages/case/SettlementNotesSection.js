@@ -53,10 +53,15 @@ class SettlementNotesSection {
     async printNoteList(){
         await this.printSettlementNoteListBtn.click();
     }
-    async verifyPrintNoteList(){
+    // The print preview must list the given (own) note, then its Print button is used
+    async verifyPrintNoteList(noteText){
         await expect(this.printBtn).toBeVisible();
+        if (noteText) {
+            await expect(this.page.locator('div').filter({ has: this.printBtn }).filter({ hasText: noteText }).last(),
+                'print preview does not list the note').toBeVisible();
+        }
         await this.printBtn.click();
-    } 
+    }
     async verifyNoteInSettlementNoteList(caseId, apiUrl) {
         await this.basePage.gotoAndWaitForAPI(routes.caseDashboard(caseId), apiUrl);
     }

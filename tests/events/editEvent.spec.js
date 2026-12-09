@@ -9,6 +9,12 @@ const caseData = require("../../data/caseData.json");
 const { EventForm } = require("../../pages/components/EventForm");
 const eventData = require("../../data/eventData.json");
 const { uniqueEvent, createOwnEvent } = require("../utils/eventSetup");
+const { eventTracker } = require("../utils/eventSetup");
+
+// Every event a test saves here is removed afterwards (by the id its own save returned)
+const ownEvents = eventTracker();
+test.beforeEach(async ({ page }) => { ownEvents.attach(page); });
+test.afterEach(async ({ page }) => { await ownEvents.cleanup(page); });
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
@@ -19,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 async function editAndVerify(page, list, listPage, event, label) {
     const eventForm = new EventForm(page);
     const updated = uniqueEvent(label).description;
-    await list.openMenuItem(event.description, 'Edit Event');
+    await list.openMenuItem(event.description, 'Edit Event', eventForm.editPanel.root);
     await eventForm.editEventDescription(updated, event.description);
     await eventForm.saveEditedEvent();
     await listPage.verifyEventUpdate();

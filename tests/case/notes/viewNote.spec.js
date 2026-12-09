@@ -10,10 +10,17 @@ const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
 const NegotiationSection = require("../../../pages/case/NegotiationSection");
 const settlementData = require("../../../data/settlementData.json");
 const caseData = require("../../../data/caseData.json");
-const { uniqueNote, createOwnNote } = require("../../utils/noteSetup");
+const { uniqueNote, createOwnNote, noteTracker } = require("../../utils/noteSetup");
+
+const ownNotes = noteTracker();
 
 test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
     await page.goto('/dashboard');
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
 });
 
 test.describe('View Note', () => {

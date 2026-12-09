@@ -1,29 +1,21 @@
 const { test } = require("@playwright/test");
 const { Menu } = require("../../../pages/Menu");
-const { CaseDashboardSection } = require("../../../pages/case/CaseDashboardSection");
-const { CaseOverviewPage } = require("../../../pages/CaseOverviewPage");
-const caseData = require("../../../data/caseData.json");
+const { CaseTabs } = require("../../../pages/case/CaseTabs");
 const { LegalFormsSection } = require("../../../pages/case/legalFormsSection");
-const { CasePage } = require("../../../pages/CasePage");
-
-
-
-
+const caseData = require("../../../data/caseData.json");
+const legalFormData = require("../../../data/legalFormData.json");
 
 test.describe('View Legal Form', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/dashboard');
     });
 
+    // Read-only: opens the configured library form
     test('View Legal Form From Case Dashboard', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseDashboardSection = new CaseDashboardSection(page);
-        const caseOverview = new CaseOverviewPage(page);
-        await menu.searchForCase(caseData.caseNo);
-        await caseOverview.caseTabs.open('legalForms');
-        const legalFormsSection = new LegalFormsSection(page);
-        await legalFormsSection.option();
-        await legalFormsSection.view();
-        await legalFormsSection.viewVerifyLegalForm();
+        await new Menu(page).searchForCase(caseData.caseNo);
+        await new CaseTabs(page).open('legalForms');
+        const legalForms = new LegalFormsSection(page);
+        await legalForms.waitForList();
+        await legalForms.viewForm(legalFormData.form);
     })
 })

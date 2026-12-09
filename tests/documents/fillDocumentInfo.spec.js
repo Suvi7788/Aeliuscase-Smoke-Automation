@@ -1,28 +1,20 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../pages/Menu");
-const { FillDocumentInfoComponent } = require("../../pages/documents/components/fillDocumentInfo.component");
+const { DocumentList } = require("../../pages/documents/DocumentList");
 const documentData = require("../../data/documentData.json");
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
-test.describe('Fill Document Info', () => {
-    test('Fill Unassigned Document Info @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        await menu.navigate("document", "listUnassigned");
-        const fillDocumentInfoComponent = new FillDocumentInfoComponent(page);
-        await fillDocumentInfoComponent.fillDocumentInfo(documentData.caseNo, false);
-        await fillDocumentInfoComponent.verifySaveSuccess();
+// Acts only on an automation-owned document (never the first document of the shared inbox)
+for (const [name, kind] of [['Fill Unassigned Document Info @smoke', 'unassigned'], ['Fill Batchscan Document Info @smoke', 'extract']]) {
+    test.describe('Fill Document Info', () => {
+        test(name, async ({ page }) => {
+            const list = new DocumentList(page, kind);
+            const docId = await list.ownDocument();
+            await list.selectCase(docId, documentData.caseNo);
+            await list.selectInfo(docId, { type: 'WCAB', category: 'Client', subCategory: 'Doctor' });
+            await list.saveAndExpectFiled(docId);
+        });
     });
-
-
-    //need to chnage the type,category,subcategory locators
-    test('Fill Batchscan Document Info @smoke', async({ page }) => {
-         const menu = new Menu(page);
-        await menu.navigate("document", "listExtract");
-        const fillDocumentInfoComponent = new FillDocumentInfoComponent(page);
-        await fillDocumentInfoComponent.fillDocumentInfo(documentData.caseNo, false);
-        await fillDocumentInfoComponent.verifySaveSuccess();
-    })
-});
+}

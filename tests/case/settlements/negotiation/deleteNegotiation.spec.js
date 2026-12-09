@@ -1,28 +1,40 @@
 const { test } = require("@playwright/test");
-const SettlementSection = require("../../../../pages/case/SettlementSection");
-const settlementData = require("../../../../data/settlementData.json");
-const { Menu } = require("../../../../pages/Menu");
-const CaseSummarySection = require("../../../../pages/case/CaseSummarySection");
 const NegotiationSection = require("../../../../pages/case/NegotiationSection");
+const settlementData = require("../../../../data/settlementData.json");
+const { uniqueSettlementText, negotiationCleanup, settlementTracker } = require("../../../utils/settlementSetup");
 
+// Each test adds its own negotiation (unique description) to the automation case's injury and removes it
+// afterwards; negotiations it did not create are never touched.
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
+async function createOwn(page, label, type = settlementData.negotiationType) {
+    const negotiations = new NegotiationSection(page);
+    await negotiations.settlement.open();
+    await negotiations.open();
+    const negotiation = { type, amount: settlementData.negotiationAmount, description: uniqueSettlementText('Negotiation', label) };
+    const ref = {};
+    const handle = own.onCleanup(negotiationCleanup(negotiation.description, ref));
+    ref.id = (await negotiations.createOwnNegotiation(negotiation)).id;
+    return { negotiations, negotiation, ref, handle };
+}
+
 test.describe('Delete Negotiation', () => {
-    test.setTimeout(60000);
     test('Delete Negotiation @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseSummarySection = new CaseSummarySection(page);
-        const settlementSection = new SettlementSection(page);
-        const negotiationSection = new NegotiationSection(page);
-        await menu.searchForCase(settlementData.caseNo);
-        await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
-        await settlementSection.openNegotiations();
-        await negotiationSection.clickDeleteButton();
-        await negotiationSection.clickDeleteConfirm();
-        await negotiationSection.verifyDeleteSuccessMsg();
-    })
-})
+        const { negotiations, negotiation, ref, handle } = await createOwn(page, 'Delete');
+        await negotiations.deleteOwnNegotiation(negotiation.description, ref.id);
+        // Persistence: still gone after a reload
+        await negotiations.reopen();
+        await negotiations.expectNoNegotiation(negotiation.description);
+        own.done(handle);
+    });
+});

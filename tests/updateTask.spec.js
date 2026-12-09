@@ -1,4 +1,4 @@
-const { test, expect } = require("@playwright/test");
+const { test } = require("@playwright/test");
 const taskData = require("../data/taskData.json");
 const { Menu } = require("../pages/Menu");
 const { TaskForm } = require("../pages/components/TaskForm");
@@ -8,23 +8,25 @@ const { FirmDashboardPage } = require("../pages/FirmDashboardPage");
 const { CaseTaskListPage } = require("../pages/CaseTaskListPage");
 const { CaseOverviewPage } = require("../pages/CaseOverviewPage");
 const { uniqueTask, createOwnTask } = require("./utils/taskSetup");
+const { taskTracker } = require("./utils/taskSetup");
+
+// Every task a test saves here is removed afterwards (by the id its own save returned)
+const ownTasks = taskTracker();
+test.beforeEach(async ({ page }) => { ownTasks.attach(page); });
+test.afterEach(async ({ page }) => { await ownTasks.cleanup(page); });
 
 // Each test creates its own task, edits its description and checks the saved task shows the new text
 async function updateAndVerify(page, list, listPage, task, label) {
     const taskForm = new TaskForm(page);
     const updated = uniqueTask(label).description;
-    await list.openMenuItem(task.subject, 'View Task');
+    await list.openMenuItem(task.subject, 'View Task', taskForm.viewToolbar(task.subject));
     await taskForm.verifyTaskView(task.subject, task.description);
     await taskForm.navigateToEdit(task.subject);
     await taskForm.editTaskDetails(updated, task.description);
     await taskForm.saveEditedTask();
     await listPage.verifyRecordUpdate();
-    // Persistence: re-open the task (reloaded from the server) and check the new description. The list refreshes
-    // itself after the save, which can swallow the first Options click: retry opening, never the assertion target.
-    await expect(async () => {
-        await list.openMenuItem(task.subject, 'View Task');
-        await expect(taskForm.viewToolbar(task.subject)).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: 30000 });
+    // Persistence: re-open the task (reloaded from the server) and check the new description
+    await list.openMenuItem(task.subject, 'View Task', taskForm.viewToolbar(task.subject));
     await taskForm.verifyTaskView(task.subject, updated);
 }
 

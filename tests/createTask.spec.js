@@ -10,6 +10,12 @@ const { CasePage } = require("../pages/CasePage");
 const { caseListOptions } = require("../config/caseListOptions");
 const { CaseOverviewPage } = require("../pages/CaseOverviewPage");
 const { CaseActivitySection } = require("../pages/case/CaseActivitySection");
+const { taskTracker } = require("./utils/taskSetup");
+
+// Every task a test saves here is removed afterwards (by the id its own save returned)
+const ownTasks = taskTracker();
+test.beforeEach(async ({ page }) => { ownTasks.attach(page); });
+test.afterEach(async ({ page }) => { await ownTasks.cleanup(page); });
 
 // Clearly identifiable, unique subject AND description per run/entry point (the app shows a 'Duplicate Task'
 // confirmation when the description matches an existing task). Keeps the 'Test Automation Task - ...' prefixes
@@ -61,7 +67,8 @@ test.describe('Create Task From Firm Dashboard', () => {
         await taskForm.fillTaskForm(taskData.caseNo, subject, taskData.Assignee, description);
         await taskForm.saveNewTask();
         await caseDashboardSection.verifyRecordCreation();
-        await taskForm.verifyTaskListed(subject);
+        // The Case Tasks tile is a virtual-scroll list: scroll it to find this task
+        await caseDashboardSection.taskList.expectListed(subject);
     })
 
     test('Create Task From Case Task List @smoke', async ({ page }) => {
@@ -76,7 +83,8 @@ test.describe('Create Task From Firm Dashboard', () => {
         await taskForm.fillTaskForm(taskData.caseNo, subject, taskData.Assignee, description);
         await taskForm.saveNewTask();
         await caseTaskListPage.verifyTaskCreation();
-        await taskForm.verifyTaskListed(subject);
+        // Server-side search: the Tasks tab does not render every task
+        await caseTaskListPage.taskList.expectListed(subject);
     })
 
     test('Create Task From Case List', async ({ page }) => {

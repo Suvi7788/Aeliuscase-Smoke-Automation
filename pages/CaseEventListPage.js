@@ -15,12 +15,7 @@ class CaseEventListPage extends BasePage {
 
         const addEventBtn = "//button[@ptooltip='Create Event']";
         this.AddEventBtn = page.locator(addEventBtn);
-        this.deleteEventBtn = page.locator("//button[@ptooltip='Delete Event']").first();
         this.deleteConfirmationMsg = this.page.locator("//span[normalize-space()='Proceed']").first();
-        this.eventOptions = page.locator("//button[@ptooltip='Options']").first();
-        this.viewEventBtn = page.getByText('View Event', { exact: true }).first();
-        this.editEventBtn = page.getByText('Edit Event', { exact: true }).first();
-        this.eventSubject = page.getByText('Subject', { exact: true });
     }
     async openEventForm() {
         // (removed wait for the event-list API: it often completed before the wait started and then timed out)
@@ -44,30 +39,13 @@ class CaseEventListPage extends BasePage {
         await this.gotoAndWaitForAPI(routes.caseEventList(caseId), endpoints.caseEventList);
     }
 
-    async deleteEvent() {
-        await expect(this.deleteEventBtn)
-            .toBeVisible();
-        await this.deleteEventBtn.click();
-        await this.deleteConfirmationMsg.click();
-    }
 
     async verifyDeleteEvent() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' })).toBeVisible();
     }
 
-    async viewEvent(){
-        await this.eventOptions.click();
-        await this.viewEventBtn.click();
-    }
 
-    async verifyEventView(){
-        await expect(this.eventSubject).toBeVisible();
-    }
 
-    async editEvent(){
-        await this.eventOptions.click();
-        await this.editEventBtn.click();
-    }
 
     async verifyEventUpdate(){
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Event updated successfully.' })).toBeVisible();

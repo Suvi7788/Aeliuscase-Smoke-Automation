@@ -12,10 +12,6 @@ class CaseNoteListPage extends BasePage {
         this.AddNoteBtn = this.page.locator('button[ptooltip="New Note"]');
         this.periodForPrintDropdown = this.page.locator("//span[@aria-label='Select Period']");
         this.thisWeekPrintOption = this.page.locator("//span[@class='ng-star-inserted'][normalize-space()='This Week']");
-        this.noteOptions = this.page.locator("//button[@ptooltip='Options']").first();
-        this.noteViewBtn = this.page.getByText('View Note', { exact: true }).first();
-        this.noteEditBtn = this.page.getByText('Edit Note', { exact: true }).first();
-        this.noteDeleteBtn = this.page.locator("//button[@ptooltip='Delete Note']").first();
         this.deleteNoteConfirmButton = this.page.getByRole('button', { name: 'Proceed' });
         this.noteList = new NoteList(page, page.getByRole('textbox', { name: 'Search Notes' }));
 

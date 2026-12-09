@@ -16,10 +16,17 @@ const NegotiationSection = require("../../../pages/case/NegotiationSection");
 
 
 
-const { uniqueNote, createOwnNote } = require("../../utils/noteSetup");
+const { uniqueNote, createOwnNote, noteTracker } = require("../../utils/noteSetup");
+
+const ownNotes = noteTracker();
 
 test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
     await page.goto('/dashboard');
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
 });
 
 test.describe('Edit Note', () => {

@@ -69,6 +69,21 @@ class EventForm {
         await expect(this.page.getByText(subject).first()).toBeVisible();
     }
 
+    // View panel of one event: toolbar 'Event - ID <n> ...' (Edit / Close), then 'Subject : <subject>' and the
+    // description
+    viewPanel(subject) {
+        const toolbar = this.page.getByRole('toolbar')
+            .filter({ hasText: /Event - ID \d+/ })
+            .filter({ has: this.page.getByRole('button', { name: 'Edit', exact: true }) });
+        return this.page.locator('div').filter({ has: toolbar }).filter({ hasText: `Subject : ${subject}` }).last();
+    }
+
+    async verifyEventView(subject, description) {
+        const panel = this.viewPanel(subject);
+        await expect(panel).toBeVisible();
+        await expect(panel.getByText(description, { exact: true })).toBeVisible();
+    }
+
     // Replace the description of the opened event with exactly the given (unique) text. The form loads the event
     // asynchronously: wait for the original text first so the new text is not overwritten.
     async editEventDescription(updatedDescription, originalDescription) {

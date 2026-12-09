@@ -11,15 +11,6 @@ class FirmDashboardPage extends BasePage {
     constructor(page) {
         super(page)
         const addEventBtn = "//span[@ptooltip='Create New Event']";
-        const createCaseBtn = "//button[@ptooltip='Open a Case']";
-        const addMessageBtn = "//button[@ptooltip='Create New Message']";
-        const messageButton = "//tr[td[contains(., 'Normal') or contains(., 'High') or contains(., 'Low')]]//td[2]//button";
-        const messageOption = "//tbody/tr[4]/td[2]/div[1]/div[1]/button[1]/span[1]";
-        const viewMessageBtn = "//span[normalize-space()='View Message']";
-        const viewMessageTitle = "div[class='p-toolbar-group-start'] span[class='header-title']"
-        const editMessageBtn = "//span[normalize-space()='Edit Message']";
-        const deleteMessageBtn = "//button[@ptooltip='Delete Message']//span[@class='p-button-icon pi pi-trash']";
-        const deleteConfermationMsg = "//span[normalize-space()='Proceed']";
 
 
         this.page = page;
@@ -28,18 +19,11 @@ class FirmDashboardPage extends BasePage {
         this.eventList = eventList(page, { cards: true });
         // Redesigned dashboard: 'New Event' quick-action button
         this.AddEventBtn = page.getByRole('button', { name: /New Event/ });
-        this.createCaseBtn = page.locator(createCaseBtn);
-        this.AddMessageBtn = page.locator(addMessageBtn);
-        this.messageButton = this.page.locator(messageButton).first();
-        this.messageOption = this.page.locator(messageOption).first();
-        this.viewMessageBtn = this.page.locator(viewMessageBtn).first();
-        this.viewMessageTitle = this.page.locator(viewMessageTitle).first();
-        this.editMessageBtn = this.page.locator(editMessageBtn).first();
-        this.deleteMessageBtn = this.page.locator(deleteMessageBtn).first();
-        this.deleteConfermationMsg = this.page.locator(deleteConfermationMsg).first();
+        this.createCaseBtn = page.locator('[ptooltip="Create Case"]');
+        // Redesigned dashboard: the Messages tile was removed; new phone messages are created from the top-bar icon
+        this.newPhoneMessageIcon = page.locator('i[ptooltip="New Phone Message"]');
+        this.messagesTileTitle = page.getByText(/^\s*Messages \(\d+\)\s*$/);
         // Redesigned dashboard: each tile has a "Print" dropdown (PrimeNG combobox) scoped to its tile header
-        // Legacy message-tile print icon (Messages tile no longer on the UAT dashboard; kept for printMessage.spec)
-        this.msgPrintBtn = page.locator("//span[i[contains(@class,'pi-print')]]").first();
         this.taskPrintBtn = this.tilePrintDropdown('Upcoming Tasks (');
         this.eventPrintBtn = this.tilePrintDropdown('Upcoming Events (');
         this.printPeriodOption = page.getByRole('option', { name: 'This Week', exact: true });
@@ -53,7 +37,6 @@ class FirmDashboardPage extends BasePage {
         // tasks
         // Redesigned dashboard: 'New Task' quick-action button (old 'Create New Task' tooltip button removed)
         this.AddTaskBtn = page.getByRole('button', { name: /New Task/ });
-        this.taskSubject = page.getByText('Test Automation Task - Subject').first();
         this.eventRow = page.locator('td').filter({ hasText: /Normal|High|Low/ }).first();
 
         //  event list verification selectors
@@ -63,13 +46,7 @@ class FirmDashboardPage extends BasePage {
         this.eventSectionTitle = page.getByText('Upcoming Events (');
         this.messageSectionTitle = page.getByText('Messages (');
         this.recentCasesTitle = page.locator('app-cases-dashboard').getByText('Recent Cases');
-        this.taskDeleteBtn = page.locator("//button[@ptooltip='Delete Task']").first();
-        this.deleteEventBtn = page.locator("//button[@ptooltip='Delete Event']").first();
         this.deleteConfirmationMsg = this.page.locator("//span[normalize-space()='Proceed']").first();
-        this.eventOptions = page.locator("//button[@ptooltip='Options']").first();
-        this.viewEventBtn = page.getByText('View Event', { exact: true }).first();
-        this.editEventBtn = page.getByText('Edit Event', { exact: true }).first();
-        this.eventSubject = page.getByText('Subject', { exact: true });
 
         // recent case tile
         // Recent Cases tile is now a list of "<caseNo> · <client> vs <party>" entries (no table rows)
@@ -114,16 +91,24 @@ class FirmDashboardPage extends BasePage {
         await this.createCaseBtn.click();
     }
 
-    //Open Message Form
+    // Top-bar "New Phone Message" icon -> New Message panel
     async openMessageForm() {
-        await this.AddMessageBtn.click();
+        await this.newPhoneMessageIcon.click();
+        await this.messageForm.expectOpen();
     }
 
-    //Create Firm Dashboard Message
-    async createFirmDashboardMessage(caseNo, user, Details) {
+    // Creates a test-owned message (automation case, addressed to the automation account)
+    async createOwnMessage(message, { withTask = false } = {}) {
         await this.openMessageForm();
-        await this.messageForm.fillMessageForm(caseNo, user, Details);
-        await this.messageForm.submitMessageForm();
+        await this.messageForm.fillMessage(message);
+        if (withTask) await this.messageForm.addTask();
+        return this.messageForm.saveNew();
+    }
+
+    // Precondition of the tile-based message tests: the redesigned dashboard no longer has a Messages tile
+    async expectMessagesTile() {
+        await expect(this.messagesTileTitle, 'Messages tile is not on the dashboard (removed in the dashboard redesign)')
+            .toBeVisible();
     }
 
     //Verify Message and Task Creation
@@ -158,17 +143,6 @@ class FirmDashboardPage extends BasePage {
         console.log('✓ Message list loaded successfully in Message tile');
     }
 
-    async verifyViewMessage() {
-
-        await this.messageOption.click();
-        await this.viewMessageBtn.click();
-        await expect(this.viewMessageTitle).toBeVisible();
-    }
-
-    async openEditMessageForm() {
-        await this.messageOption.click();
-        await this.editMessageBtn.click();
-    }
     // Tasks
     async openTaskForm() {
         await this.AddTaskBtn.click();
@@ -179,15 +153,8 @@ class FirmDashboardPage extends BasePage {
         await expect(this.taskPrintBtn).toBeVisible();
         await expect(this.eventPrintBtn).toBeVisible();
     }
-    //Message Print
-    async openMsgPrintviewPopup() {
-        await this.msgPrintBtn.click();
-    }
 
 
-    async viewAddedTask() {
-        await this.taskSubject.click();
-    }
 
     async verifyRecordUpdate() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Record successfully updated' })).toBeVisible();
@@ -208,17 +175,6 @@ class FirmDashboardPage extends BasePage {
         await this.recentCasesTitle.click();
     }
 
-    async deleteMessage() {
-        if (!await this.deleteMessageBtn.isVisible({ timeout: 3000 })) {
-            throw new Error('Pre-condition failed: Test message not found');
-        }
-        await this.deleteMessageBtn.click();
-        await this.deleteConfermationMsg.click();
-    }
-
-    async verifyDeleteMessage() {
-        await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' })).toBeVisible();
-    }
 
     async openEventPrintviewPopup() {
         await this.eventPrintBtn.click();
@@ -230,42 +186,19 @@ class FirmDashboardPage extends BasePage {
         await this.printPeriodOption.click();
     }
 
-    async deleteTask() {
-        await expect(this.taskDeleteBtn)
-            .toBeVisible();
-        await this.taskDeleteBtn.click();
-        await this.deleteConfermationMsg.click();
-    }
 
     async verifyDeleteTask() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' })).toBeVisible();
     }
 
-    async deleteEvent() {
-        await expect(this.deleteEventBtn)
-            .toBeVisible();
-        await this.deleteEventBtn.click();
-        await this.deleteConfirmationMsg.click();
-    }
 
     async verifyDeleteEvent() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' }).first()).toBeVisible();
     }
 
 
-    async viewEvent() {
-        await this.eventOptions.click();
-        await this.viewEventBtn.click();
-    }
 
-    async verifyEventView() {
-        await expect(this.eventSubject).toBeVisible();
-    }
 
-    async editEvent() {
-        await this.eventOptions.click();
-        await this.editEventBtn.click();
-    }
     async verifyEventUpdate() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Event updated successfully.' })).toBeVisible();
     }

@@ -40,10 +40,16 @@ class NoteList {
         await expect(this.textRow(noteText)).toHaveCount(0);
     }
 
+    // Options -> menu item; retried because a list refresh can swallow the click or close the menu
     async openMenuItem(noteText, item) {
         await this.expectListed(noteText);
-        await this.actionsRow(noteText).locator('button[ptooltip="Options"]').click();
-        await this.page.getByRole('menuitem', { name: item, exact: true }).click();
+        const menuItem = this.page.getByRole('menuitem', { name: item, exact: true });
+        await expect(async () => {
+            if (!await menuItem.isVisible()) {
+                await this.actionsRow(noteText).locator('button[ptooltip="Options"]').click({ timeout: 5000 });
+            }
+            await menuItem.click({ timeout: 3000 });
+        }).toPass({ timeout: 30000 });
     }
 
     async view(noteText) {

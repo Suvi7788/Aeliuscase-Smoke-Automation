@@ -5,8 +5,9 @@ const { ENV, resolveCaseNo, caseOptionName } = require("../config/testCase");
 class Menu {
     constructor(page) {
         this.page = page;
-        this.profileIcon = page.locator('div[data-pc-name="avatar"]').first();
-        this.profileDropdown = page.locator('li[role="menuitem"]:has-text("Profile")');
+        // Top-bar user menu: link "Hi <user name> <firm> <initials>" -> Profile / Logout
+        this.profileIcon = page.getByRole('link', { name: /^Hi\s/ });
+        this.profileDropdown = page.getByRole('menuitem', { name: 'Profile' });
 
         this.menu = {
             calendar: page.getByRole('menuitem', { name: 'Calendar' }),

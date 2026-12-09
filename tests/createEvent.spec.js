@@ -10,6 +10,12 @@ const { EventForm } = require("../pages/components/EventForm");
 const { CasePage } = require("../pages/CasePage");
 const { caseListOptions } = require("../config/caseListOptions");
 const { CaseActivitySection } = require("../pages/case/CaseActivitySection");
+const { eventTracker } = require("./utils/eventSetup");
+
+// Every event a test saves here is removed afterwards (by the id its own save returned)
+const ownEvents = eventTracker();
+test.beforeEach(async ({ page }) => { ownEvents.attach(page); });
+test.afterEach(async ({ page }) => { await ownEvents.cleanup(page); });
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');

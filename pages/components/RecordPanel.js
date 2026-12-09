@@ -21,12 +21,15 @@ class RecordPanel {
 
     // 'Record time for ...' is ticked by default and makes 'Hours *' mandatory (and would create a billing entry).
     // PrimeNG keeps the real input visually hidden: read its state, toggle via the visible label.
+    // Returns true when the form enforces time recording (e.g. a task created from a document: the box is ticked
+    // and disabled), so the caller must enter hours.
     async untickTimeRecording(label) {
         const checkbox = this.root.getByRole('checkbox', { name: label });
-        if (await checkbox.count() && await checkbox.isChecked()) {
-            await this.root.getByText(label, { exact: true }).click();
-            await expect(checkbox).not.toBeChecked();
-        }
+        if (!await checkbox.count() || !await checkbox.isChecked()) return false;
+        if (!await checkbox.isEnabled()) return true;
+        await this.root.getByText(label, { exact: true }).click();
+        await expect(checkbox).not.toBeChecked();
+        return false;
     }
 
     // The forms do not always show a message for invalid input and Save then silently does nothing:

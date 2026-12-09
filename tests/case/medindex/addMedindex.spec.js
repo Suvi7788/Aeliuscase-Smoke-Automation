@@ -1,34 +1,28 @@
-const { test } = require("@playwright/test");
-const { Menu } = require("../../../pages/Menu");
-const {CaseDashboardSection} = require("../../../pages/case/CaseDashboardSection");
-const caseData = require("../../../data/caseData.json");
-const {CaseTabs} = require("../../../pages/case/CaseTabs");
-const {CaseOverviewPage} = require("../../../pages/CaseOverviewPage");
-const MedIndexSection = require("../../../pages/case/MedIndexSection");
+const { test, expect } = require("@playwright/test");
+const partyData = require("../../../data/partyData.json");
+const medIndexData = require("../../../data/medIndexData.json");
+const { uniqueRequestor, setupOwnProvider, medIndexTracker } = require("../../utils/medIndexSetup");
 
-
-
-
+const own = medIndexTracker();
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto("/dashboard");
+});
+
+// Removes the test's exam (if still present) and its Medical Provider party
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
 });
 
 test.describe('add Medindex', () => {
     test('add Medindex @smoke', async ({ page }) => {
-        
-        test.timeout = 60000;
-        const menu = new Menu(page);
-        const caseDashboardSection = new CaseDashboardSection(page);
-        const caseOverview = new CaseOverviewPage(page);
-        await menu.searchForCase(caseData.caseNo);
-        await caseOverview.caseTabs.open('medIndex');
-        const medIndexSection = new MedIndexSection(page);
-        await medIndexSection.addMedIndex();
-        await medIndexSection.selectMedicalProviderClick();
-        await medIndexSection.selectMedicalProviderOptionClick();
-        await medIndexSection.examDate();
-        await medIndexSection.serveDate();
-        await medIndexSection.save();
+        const { medIndex, caseTabs } = await setupOwnProvider(page, 'Add', own);
+        const requestor = uniqueRequestor('Add');
+        own.trackExam(requestor);
+        await medIndex.createOwnExam(partyData.companyName, requestor);
+        await medIndex.reopen(caseTabs);
+        await expect(medIndex.row(requestor)).toHaveCount(1);
+        await medIndex.deleteOwnExam(requestor);
+        own.untrackExam(requestor);
     })
 })

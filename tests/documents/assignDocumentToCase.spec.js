@@ -1,29 +1,19 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../pages/Menu");
-const { AssignDocumentToCaseComponent } = require("../../pages/documents/components/assignDocumentToCase.component");
+const { DocumentList } = require("../../pages/documents/DocumentList");
 const documentData = require("../../data/documentData.json");
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
-test.describe('Assign Document To Case', () => {
-    test('Assign Unassigned Document To Case', async ({ page }) => {
-        const menu = new Menu(page);
-        await menu.navigate("document", "listUnassigned");
-        const assignDocumentToCaseComponent = new AssignDocumentToCaseComponent(page);
-        await assignDocumentToCaseComponent.assignDocumentToCase(documentData.caseNo);
-        await assignDocumentToCaseComponent.saveDocument();
-        await assignDocumentToCaseComponent.verifySaveSuccess();
+// Acts only on an automation-owned document (never the first document of the shared inbox)
+for (const [name, kind] of [['Assign Unassigned Document To Case', 'unassigned'], ['Assign Batchscan Document To Case', 'extract']]) {
+    test.describe('Assign Document To Case', () => {
+        test(name, async ({ page }) => {
+            const list = new DocumentList(page, kind);
+            const docId = await list.ownDocument();
+            await list.selectCase(docId, documentData.caseNo);
+            await list.saveAndExpectFiled(docId);
+        });
     });
-
-
-    test('Assign Batchscan Document To Case', async({ page }) => {
-         const menu = new Menu(page);
-        await menu.navigate("document", "listExtract");
-        const assignDocumentToCaseComponent = new AssignDocumentToCaseComponent(page);
-        await assignDocumentToCaseComponent.assignDocumentToCase(documentData.caseNo);
-        await assignDocumentToCaseComponent.saveDocument();
-        await assignDocumentToCaseComponent.verifySaveSuccess();
-    })
-});
+}

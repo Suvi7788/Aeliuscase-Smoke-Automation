@@ -1,3 +1,4 @@
 {
-    "updatedDescription": "Updated Note - Automation"
-}   
+    "summaryPrefix": "Test Automation Activity",
+    "updatedSuffix": "Updated"
+}

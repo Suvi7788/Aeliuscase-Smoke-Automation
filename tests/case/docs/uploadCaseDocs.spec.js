@@ -1,25 +1,29 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../../pages/Menu");
-const { CaseTabs } = require("../../../pages/case/CaseTabs");
-const { CaseDocsSection } = require("../../../pages/case/CaseDocsSection");
-const { DocumentUploadComponent } = require("../../../pages/documents/components/documentUpload.component");
-const caseData = require("../../../data/caseData.json");
+const { uniqueCaseDocFile, openCaseDocs, caseDocTracker } = require("../../utils/caseDocSetup");
+
+const own = caseDocTracker();
+
+// The Docs table is wider than a 1280px viewport (its action column sits off-screen and the sticky toolbar
+// overlaps rows while it scrolls sideways), so these tests use a full-HD viewport.
+test.use({ viewport: { width: 1920, height: 1080 } });
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto("/dashboard");
+});
+
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
 });
 
 test.describe('Upload Case Docs', () => {
-    test("Add Case Document @smoke", async ({ page }) => {
-        const menu = new Menu(page);
-        const caseTabs = new CaseTabs(page);
-        const caseDocsSection = new CaseDocsSection(page);
-        const documentUpload = new DocumentUploadComponent(page);
-        await menu.searchForCase(caseData.caseNo);
-        await caseTabs.open('documents');
-        await caseDocsSection.openAddDocsForm();
-        await documentUpload.uploadDocument('tests/fixtures/test-document.pdf');
-        await documentUpload.startUpload();
-        await documentUpload.verifyCaseDocsUpload();
+    test("Add Case Document @smoke", async ({ page }, testInfo) => {
+        const { file, name } = uniqueCaseDocFile(testInfo, 'upload');
+        const { docs, caseTabs } = await openCaseDocs(page);
+        own.track(name);
+        const docId = await docs.uploadOwnDocument(file, name);
+        await docs.reopen(caseTabs);
+        await docs.ownDocId(name);
+        await docs.deleteOwn(docId, name);
+        own.untrack(name);
     });
 })

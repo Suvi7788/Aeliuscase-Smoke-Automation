@@ -1,10 +1,10 @@
 const { expect } = require('@playwright/test');
+const { resolveCaseNo } = require('../../../config/testCase');
 
 class DocumentActionsPage {
     constructor(page) {
         this.page = page;
 
-        this.unselectedRow = page.locator('.p-checkbox-box.p-component').first();
         // Bulk action dropdown (appears after selection)
         this.bulkActionDropdown = page.getByRole('combobox', { name: 'Select an Action' });
 
@@ -13,14 +13,10 @@ class DocumentActionsPage {
         this.deleteConfirmBtn = page.getByRole('button', { name: 'Proceed' });
 
         this.caseField = page.locator('.p-element.p-inputwrapper.full-width > .p-autocomplete > .p-element.p-autocomplete-input');
-        this.caseValue = page.locator(':text-is("AE00147 Automation vs DO NOT DELETE")')
         this.saveBtn = page.locator('button[ptooltip="Apply"]').first();
         this.taskDocumentTable = page.locator('tr.ng-star-inserted').locator('td').nth(0);
     }
 
-    async selectFirstNRows() {
-        await this.unselectedRow.click();
-    }
 
     async verifyBulkActionsVisible() {
         await expect(this.bulkActionDropdown).toBeVisible();
@@ -39,9 +35,11 @@ class DocumentActionsPage {
         await expect(this.toastMessage).toContainText(text);
     }
 
+    // Main automation case only (not its sub-cases), resolved for the current environment
     async assignDocumentToCase(caseNo) {
-        await this.caseField.fill(caseNo);
-        await this.caseValue.click();
+        const resolved = resolveCaseNo(caseNo);
+        await this.caseField.fill(resolved);
+        await this.page.getByRole('option', { name: new RegExp(`^${resolved}\\s`) }).click();
     }
 
     async saveDocument() {

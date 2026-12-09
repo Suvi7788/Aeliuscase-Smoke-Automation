@@ -99,17 +99,26 @@ class RecordList {
         await expect(this.row(text)).toHaveCount(0);
     }
 
-    async openMenuItem(text, item) {
+    // Options -> menu item on the identified record. Lists refresh themselves (e.g. right after a save), which can
+    // swallow the click or close the menu: retry until the menu item was clicked and, when given, `opened`
+    // (the panel the item opens) is visible.
+    async openMenuItem(text, item, opened = null) {
         await this.expectListed(text);
-        await this.actionsRow(text).locator('button[ptooltip="Options"]').click();
-        await this.page.getByRole('menuitem', { name: item, exact: true }).click();
+        const menuItem = this.page.getByRole('menuitem', { name: item, exact: true });
+        await expect(async () => {
+            if (!await menuItem.isVisible()) {
+                await this.actionsRow(text).locator('button[ptooltip="Options"]').click({ timeout: 5000 });
+            }
+            await menuItem.click({ timeout: 3000 });
+            if (opened) await expect(opened).toBeVisible({ timeout: 5000 });
+        }).toPass({ timeout: 30000 });
     }
-
 
     // Deletes only the identified record: waits for its DELETE request, asserts success, then checks it is gone.
     // If a 'Linked time entry' question follows, 'Keep time' is chosen: test records are saved without recorded
     // time, and keeping never removes any time entry.
-    async delete(text) {
+    // afterDelete (optional): checks run right after the DELETE response, e.g. the success toast (before it fades)
+    async delete(text, afterDelete = null) {
         await this.expectListed(text);
         await this.actionsRow(text).locator(`button[ptooltip="${this.deleteTooltip}"]`).click();
         const deleted = this.page.waitForResponse(r =>
@@ -123,6 +132,7 @@ class RecordList {
         }
         const response = await deleted;
         expect(response.ok(), `Delete API ${response.url()} returned ${response.status()}`).toBeTruthy();
+        if (afterDelete) await afterDelete();
         await this.expectNotListed(text);
     }
 }

@@ -14,6 +14,18 @@ const SettlementNotesSection = require("../../../pages/case/SettlementNotesSecti
 const settlementData = require("../../../data/settlementData.json");
 const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
 const NegotiationSection = require("../../../pages/case/NegotiationSection");
+const { noteTracker } = require("../../utils/noteSetup");
+
+// Every note a test saves here is removed afterwards (by the id its own save returned)
+const ownNotes = noteTracker();
+
+test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
+});
 
 
 // Clearly identifiable, unique note text per run/entry point (created on the automation case only)
@@ -33,8 +45,9 @@ test.describe('Create Note', () => {
         const noteText = uniqueNote('Case Dashboard');
         await noteForm.fillNoteForm(noteText);
         await noteForm.saveNewNote();
-        await noteForm.verifyNoteListed(noteText);
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Note From Case Note List @smoke', async ({ page }) => {
@@ -48,8 +61,9 @@ test.describe('Create Note', () => {
         const noteText = uniqueNote('Case Note List');
         await noteForm.fillNoteForm(noteText);
         await noteForm.saveNewNote();
-        await noteForm.verifyNoteListed(noteText);
         await caseNoteListPage.verifyRecordCreation();
+        // The Notes tab renders only part of its notes: find this one via the list's server-side search
+        await caseNoteListPage.noteList.expectListed(noteText);
     })
 
     test('Create Quick Note From Case Dashboard', async ({ page }) => {
@@ -61,8 +75,9 @@ test.describe('Create Note', () => {
         const noteText = uniqueNote('Quick Note');
         await noteForm.fillNoteForm(noteText);
         await noteForm.saveNewNote();
-        await noteForm.verifyNoteListed(noteText);
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Party Note From Case Dashboard', async ({ page }) => {
@@ -74,8 +89,9 @@ test.describe('Create Note', () => {
         const noteText = uniqueNote('Party Note Dashboard');
         await noteForm.fillNoteForm(noteText);
         await noteForm.saveNewNote();
-        await noteForm.verifyNoteListed(noteText);
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Note From Case List', async ({ page }) => {

@@ -1,3 +1,4 @@
+const { ownRecordTracker } = require('./ownRecords');
 const eventData = require('../../data/eventData.json');
 
 // Clearly identifiable, unique subject and description. Event subject rules (UAT): max 80 characters,
@@ -20,4 +21,10 @@ async function createOwnEvent(createEvent, label, list) {
     return event;
 }
 
-module.exports = { uniqueEvent, createOwnEvent };
+// Removes, after each test, exactly the events that test saved (ids from its own create responses)
+const eventTracker = () => ownRecordTracker({
+    kind: 'Event', createApi: /\/api\/CaseEvent\/?$/i, marker: `${eventData.Subject} - `,
+    deletePath: (id) => `/api/CaseEvent/${id}`,
+});
+
+module.exports = { eventTracker, uniqueEvent, createOwnEvent };

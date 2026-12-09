@@ -3,7 +3,9 @@ const CaseEdit = require("../pages/case/CaseEdit");
 const CaseSummarySection = require("../pages/case/CaseSummarySection");
 const { CaseDashboardSection } = require("../pages/case/CaseDashboardSection");
 const { Menu } = require("../pages/Menu");
+const caseData = require("../data/caseData.json");
 
+// Edits Other Staff of the automation case only, to the automation user, and always restores the original value.
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
@@ -11,12 +13,30 @@ test.beforeEach(async ({ page }) => {
 test("Verify Case Edit", async ({ page }) => {
     const menu = new Menu(page);
     const caseDashboardSection = new CaseDashboardSection(page);
-    await menu.searchForCase('AE00147');
-    await caseDashboardSection.verifyNavigationToCase();
     const caseSummarySection = new CaseSummarySection(page);
-    await caseSummarySection.openCaseEdit();
     const caseEdit = new CaseEdit(page);
-    await caseEdit.EditOtherStaff();
-    await caseEdit.saveCaseEdit();
-    await caseEdit.verifyCaseEditSuccess();
+    await menu.searchForCase(caseData.caseNo);
+    await caseDashboardSection.verifyNavigationToCase();
+    await caseSummarySection.openCaseEdit();
+    await caseEdit.expectOpen();
+    const original = await caseEdit.otherStaffValue();
+    try {
+        await caseEdit.setOtherStaff(caseData.otherStaff);
+        const saved = await caseEdit.saveCaseEdit();
+        expect(saved.caseOtherStaffName).toBe(caseData.otherStaff);
+        await caseEdit.verifyCaseEditSuccess();
+        // Persistence: shown again after a reload
+        await page.reload();
+        await caseSummarySection.openCaseEdit();
+        await caseEdit.expectOpen();
+        await expect(caseEdit.otherStaff).toHaveValue(caseData.otherStaff);
+    } finally {
+        if (!await caseEdit.form.isVisible()) {
+            await page.reload();
+            await caseSummarySection.openCaseEdit();
+            await caseEdit.expectOpen();
+        }
+        if (original) await caseEdit.setOtherStaff(original); else await caseEdit.clearOtherStaff();
+        await caseEdit.saveCaseEdit();
+    }
 });

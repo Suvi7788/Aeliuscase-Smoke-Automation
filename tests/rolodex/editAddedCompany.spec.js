@@ -1,38 +1,20 @@
-const { test } = require("@playwright/test");
+const { test, expect } = require("@playwright/test");
 const { RolodexPage } = require("../../pages/rolodex/RolodexPage");
-const partyData = require("../../data/partyData.json");
-const { Menu } = require("../../pages/Menu");
-const {PartiesSection} = require("../../pages/case/PartiesSection");
-const {PartyForm} = require("../../pages/components/PartyForm");
+const rolodexData = require("../../data/rolodexData.json");
+
+// Edits only the dedicated automation company (fixed automation name, created once when missing).
 
 test.describe('Edit Rolodex Company', () => {
-    const testCases = [
-        // { name: 'Medical Provider', type: partyData.medicalProvider },
-        // { name: 'Defense Attorney', type: partyData.defenseAttorney },
-        // { name: 'Insurance Carrier', type: partyData.insuranceCarrier },
-        { name: 'Attorney', type: partyData.attorney },
-
-
-    ];
-
-    test.beforeEach(async ({ page }) => {
-        await page.goto('/dashboard');
+    test('Edit Rolodex Company', async ({ page }) => {
+        const rolodex = new RolodexPage(page);
+        const comment = `${rolodexData.editPrefix} ${Date.now()}`;
+        await rolodex.open();
+        const own = await rolodex.ensureOwnCompany(rolodexData.companyType, rolodexData.ownCompany);
+        await rolodex.editCompanyComment(own, comment);
+        // Persistence: the new comment is shown after a reload
+        await rolodex.open();
+        await rolodex.search(rolodexData.ownCompany);
+        const view = await rolodex.viewCompany(rolodex.exactRow(rolodexData.ownCompany, rolodexData.companyType), rolodexData.ownCompany);
+        await expect(view.locator('textarea[formcontrolname="comments"]')).toHaveValue(comment);
     });
-
-    for (const tc of testCases) {
-        test('Edit Rolodex Company', async ({ page }) => {
-            const rolodexPage = new RolodexPage(page);
-            const partiesSection = new PartiesSection(page);
-            const partyForm = new PartyForm(page);
-            const menu = new Menu(page);
-            await menu.openMenu('rolodex');
-            await rolodexPage.filterByTypeClick();
-            await rolodexPage.filterByTypeOptionSelectCompanyClick();
-            await rolodexPage.option();
-            await rolodexPage.edit();
-            await rolodexPage.editRolodexComment();
-            await rolodexPage.saveRolodex();
-            await rolodexPage.verifyRolodexEditedSuccessMsg();
-        });
-    } 
 });

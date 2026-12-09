@@ -1,37 +1,44 @@
 const { test } = require("@playwright/test");
+const FeeSection = require("../../../../pages/case/FeeSection");
 const SettlementSection = require("../../../../pages/case/SettlementSection");
 const settlementData = require("../../../../data/settlementData.json");
-const { Menu } = require("../../../../pages/Menu");
-const CaseSummarySection = require("../../../../pages/case/CaseSummarySection");
-const FeeSection = require("../../../../pages/case/FeeSection");
+const { uniqueSettlementText, feeCleanup, settlementTracker } = require("../../../utils/settlementSetup");
 
+// The fee bills already on the automation case were entered by another user and are never touched. Each test adds
+// its own "Other" bill (unique amount and comment), acts only on it and deletes it (payments first).
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
+async function createOwnBill(page, label) {
+    const fees = new FeeSection(page);
+    await fees.settlement.open();
+    const amount = await fees.uniqueAmount();
+    const comment = uniqueSettlementText('Fee', label);
+    const records = [];
+    const handle = own.onCleanup(feeCleanup(records));
+    const bill = await fees.createOwnBill(amount, comment);
+    records.push({ id: bill.id, text: SettlementSection.money(amount) });
+    return { fees, bill, amount, comment, records, handle };
+}
+
 test.describe('Editing Added Bill', () => {
     test('Editing Added Bill @smoke', async ({ page }) => {
-        test.timeOut = 60000;
-        const menu = new Menu(page);
-        await menu.searchForCase(settlementData.caseNo);
-        const feeSection = new FeeSection(page);
-        const caseSummarySection = new CaseSummarySection(page);
-        await caseSummarySection.hoverOverInjuryDetails();
-        const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
-
-        // Open bill options and click edit
-        await feeSection.openEditFeeForUnpaidRow();
-
-
-        // Edit bill details
-        await feeSection.editBill(settlementData.comment);
-
-        // Save changes
-        await feeSection.saveBill();
-
-        // Verify success message
-        await feeSection.editFeeSuccessMsgVisible();
-    })
-})
+        const { fees, bill, amount, comment, handle } = await createOwnBill(page, 'Edit');
+        const updated = `${settlementData.comment} ${comment}`;
+        await fees.editOwnBillComment(amount, comment, updated);
+        // Persistence: the new comment is shown after a reload
+        await fees.reopen();
+        await fees.viewOwnBill(amount, updated);
+        await fees.deleteOwnFee(bill.id, SettlementSection.money(amount));
+        own.done(handle);
+    });
+});

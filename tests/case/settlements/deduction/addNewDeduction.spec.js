@@ -1,30 +1,39 @@
 const { test } = require("@playwright/test");
-const SettlementSection = require("../../../../pages/case/SettlementSection");
-const settlementData = require("../../../../data/settlementData.json");
-const { Menu } = require("../../../../pages/Menu");
-const CaseSummarySection = require("../../../../pages/case/CaseSummarySection");
 const DeductionSection = require("../../../../pages/case/DeductionSection");
+const settlementData = require("../../../../data/settlementData.json");
+const { uniqueSettlementText, deductionCleanup, settlementTracker } = require("../../../utils/settlementSetup");
 
+// Each test adds its own deduction (unique description) to the automation case's injury and removes it afterwards;
+// it never touches deductions it did not create.
+test.use({ viewport: { width: 1920, height: 1080 } });
 
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
+async function createOwn(page, label) {
+    const deductions = new DeductionSection(page);
+    await deductions.settlement.open();
+    await deductions.open();
+    const description = uniqueSettlementText('Deduction', label);
+    const ref = {};
+    const handle = own.onCleanup(deductionCleanup(description, ref));
+    ref.id = (await deductions.createOwnDeduction(description, settlementData.deductionAmount)).id;
+    return { deductions, description, ref, handle };
+}
+
 test.describe('Add New Cost', () => {
-    test.setTimeout(60000);
     test('Add New Cost', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseSummarySection = new CaseSummarySection(page);
-        const settlementSection = new SettlementSection(page);
-        await menu.searchForCase(settlementData.caseNo);
-        await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
-        await settlementSection.openDeduction();
-        const deductionSection = new DeductionSection(page);
-        await deductionSection.openAddNewCost();
-        await deductionSection.addAmount();
-        await deductionSection.save();
-        await deductionSection.verifySaveSuccessMsg();
+        const { deductions, description, ref, handle } = await createOwn(page, 'Add');
+        await deductions.reopen();
+        await deductions.expectOwnDeduction(description, settlementData.deductionAmount);
+        await deductions.deleteOwnDeduction(description, ref.id);
+        own.done(handle);
     });
 });

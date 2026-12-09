@@ -1,0 +1,11 @@
+{
+    "form": "Declaration of readiness to proceed",
+    "requiredFields": {
+        "hearingRadioGroup": "HearingButtonList[0]",
+        "hearingOptionIndex": 1,
+        "declarantName": "DeclarantNameFirmName[0]",
+        "applicantLastName": "Applicant last name"
+    },
+    "declarantPrefix": "Test Automation Court Form",
+    "applicantLastName": "Automation"
+}

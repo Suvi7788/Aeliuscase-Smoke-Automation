@@ -1,27 +1,25 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../../pages/Menu");
-const { CaseTabs } = require("../../../pages/case/CaseTabs");
-const { CaseOverviewPage } = require("../../../pages/CaseOverviewPage");
-const { ActivitySection } = require("../../../pages/case/ActivitySection");
-const { ActivityForm } = require("../../../pages/components/ActivityForm");
-const caseData = require("../../../data/caseData.json");
-const activityData = require("../../../data/activityData.json");
+const { uniqueActivitySummary, openCaseActivity, activityTracker } = require("../../utils/activitySetup");
 
+const own = activityTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
 test.describe('view delete activity', () => {
     test(' view delete activitys @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseTabs = new CaseTabs(page);
-        const caseOverview = new CaseOverviewPage(page);
-        const activitySection = new ActivitySection(page);
-        await menu.searchForCase(caseData.caseNo);
-        await caseOverview.caseTabs.open('activity');
+        const summary = uniqueActivitySummary('View Deleted');
+        const { activitySection } = await openCaseActivity(page);
+        own.track(summary);
+        await activitySection.addOwnActivity(summary);
+        await activitySection.deleteOwnActivity(summary);
+        own.untrack(summary);
         await activitySection.viewDeletedActivities();
-        await activitySection.verifyDeletedActivitiesTable();
-    })  
-
+        await activitySection.expectDeletedActivityListed(summary);
+    })
 })

@@ -1,5 +1,6 @@
 const noteData = require('../../data/noteData.json');
 const { NoteForm } = require('../../pages/components/NoteForm');
+const { ownRecordTracker } = require('./ownRecords');
 
 // Clearly identifiable, unique note text (automation prefix + scenario label + timestamp)
 const uniqueNote = (label) => `${noteData.Description} [${label}] ${new Date().toISOString()}`;
@@ -20,4 +21,12 @@ async function createOwnNote(page, openNoteForm, label, noteList = null) {
     return noteText;
 }
 
-module.exports = { uniqueNote, createOwnNote };
+// Removes, after each test, exactly the notes that test saved (ids from its own create responses)
+const noteTracker = () => ownRecordTracker({
+    kind: 'Note', createApi: /\/api\/[^?]*note/i, marker: `${noteData.Description} [`,
+    deletePath: (id) => `/api/CaseNote/${id}`,
+    // a note saved with 'Add Task' creates a task (response caseTaskId): removed with it
+    linked: { caseTaskId: (id) => `/api/CaseTask/${id}` },
+});
+
+module.exports = { uniqueNote, createOwnNote, noteTracker };
