@@ -9,7 +9,12 @@ class PartiesSection {
         this.partyForm = new PartyForm(page);
         this.deletePartyButton = page.locator('button[ptooltip="Click to delete party from this case"]');
         this.deletePartyConfirmButton = page.getByRole('button', { name: 'Proceed' });
-        this.AddApplicantPartyNoteBtn = this.page.locator('button.p-element.p-ripple.footer-label.p-button-rounded.p-button-success.p-button-text.px-0.p-button.p-component');
+        // Applicant card 'Note' button (tooltip 'Click to compose a new note'); the old class chain now hits 'Related Cases'
+        this.AddApplicantPartyNoteBtn = page.locator('div')
+            .filter({ has: page.getByText('Applicant', { exact: true }) })
+            .filter({ has: page.getByRole('button', { name: 'Note', exact: true }) })
+            .last()
+            .getByRole('button', { name: 'Note', exact: true });
     }
 
     async openPartyForm() {

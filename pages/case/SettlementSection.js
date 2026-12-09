@@ -38,6 +38,10 @@ class SettlementSection {
     async openHasSettlement() {
         await this.hasSettlementBtn.click();
     }
+    // Open the settlement panel from the first injury's $ icon, whether or not a settlement exists
+    async openSettlementPanel() {
+        await this.page.locator('label.settlement-dollar-icon').first().click();
+    }
     async openNotHasSettlement() {
         await this.hasNoSettlementBtn.click();
     }

@@ -15,7 +15,12 @@ class CaseDashboardSection extends BasePage {
         this.AddTaskBtn = this.page.locator('button[ptooltip="Create New Task"]');
         this.AddNoteBtn = this.page.locator('button[ptooltip="New Note"]');
         this.AddQuickNoteBtn = this.page.locator('span.p-button-icon.pi.pi-plus-circle');
-        this.AddApplicantPartyNoteBtn = this.page.locator('button.p-element.p-ripple.footer-label.p-button-rounded.p-button-success.p-button-text.px-0.p-button.p-component');
+        // Applicant card 'Note' button (tooltip 'Click to compose a new note'); the old class chain now hits 'Related Cases'
+        this.AddApplicantPartyNoteBtn = page.locator('div')
+            .filter({ has: page.getByText('Applicant', { exact: true }) })
+            .filter({ has: page.getByRole('button', { name: 'Note', exact: true }) })
+            .last()
+            .getByRole('button', { name: 'Note', exact: true });
         this.eventForm = new EventForm(page);
         this.taskSubject = page.getByText('Test Automation Task - Subject').first();
         this.caseNumber = this.page.locator(':text-is("Case Number: AE00147 |")');
