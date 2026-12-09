@@ -1,5 +1,16 @@
 {
-  "cookies": [],
+  "cookies": [
+    {
+      "name": "_GRECAPTCHA",
+      "value": "09AKhCRwg3mxW3ManpU4ZnrEVk8Trm78mBX0W8joDZcvAV03TF8ycsgX6sL9nD8ENqDjeNJTDPtUQ5-_EGH-51AZo",
+      "domain": "www.google.com",
+      "path": "/recaptcha",
+      "expires": 1812269586.373907,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    }
+  ],
   "origins": [
     {
       "origin": "https://uat.aeliuscase.com",
@@ -18,23 +29,31 @@
         },
         {
           "name": "taskOverdueCount",
-          "value": "12"
+          "value": "54"
         },
         {
           "name": "4",
           "value": "0"
         },
         {
+          "name": "supportTicketNotificationsRead_10106",
+          "value": "[]"
+        },
+        {
           "name": "isUnassignedBadgeBlinking",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "10",
           "value": "10106"
         },
         {
+          "name": "_grecaptcha",
+          "value": "09AKhCRwhlkFMGt6BV0yOP-ZXDWiHyTUHVm8-O81FVSwQPtb7HzrKiJlRIDYS292skq5Sm4fAVe5hJSNbp8BVBPhp0BMovHXDj20r2mkpuiZzC-e0805XWmD_5HFqWb6bs"
+        },
+        {
           "name": "existingsBlobs",
-          "value": "blob:https://uat.aeliuscase.com/3901c739-f88c-456c-a945-6dafc08c3c34"
+          "value": "blob:https://uat.aeliuscase.com/2d6728ed-34ea-4039-87eb-5d7fa19acb44"
         },
         {
           "name": "isTaskOverdueBadgeBlinking",
@@ -58,11 +77,11 @@
         },
         {
           "name": "3",
-          "value": "undefined"
+          "value": "670BC99AF9639066DFAA5E3DF465DC5FD2E2F1F4B76944AD1447BFDA1A3024A1"
         },
         {
           "name": "taskInboxCount",
-          "value": "17"
+          "value": "0"
         },
         {
           "name": "16",
@@ -74,7 +93,11 @@
         },
         {
           "name": "11",
-          "value": "1776681709120"
+          "value": "1796724786777"
+        },
+        {
+          "name": "mail.selected.account.id.10106",
+          "value": "58"
         },
         {
           "name": "eventReminderCount",
@@ -82,11 +105,11 @@
         },
         {
           "name": "isBSExtractBadgeBlinking",
-          "value": "false"
+          "value": "true"
         },
         {
           "name": "pendingBatchScanCount",
-          "value": "58"
+          "value": "11"
         },
         {
           "name": "18",
@@ -110,11 +133,11 @@
         },
         {
           "name": "userTimezone",
-          "value": "America/Los_Angeles"
+          "value": "Asia/Colombo"
         },
         {
           "name": "1",
-          "value": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjhCRkJERkM1QUQ1NDkzOTczN0JBQzYzOTVEQUFBQkJFNDE1OURFM0ZSUzI1NiIsInR5cCI6ImF0K2p3dCIsIng1dCI6ImlfdmZ4YTFVazVjM3VzWTVYYXFydmtGWjNqOCJ9.eyJuYmYiOjE3NzY2NzQ1MDMsImV4cCI6MTgxMjY3NDUwMywiaXNzIjoiaHR0cHM6Ly91YXRpZGVudGl0eS5hZWxpdXNjYXNlLmNvbSIsImF1ZCI6IklrYXNlLldlYkFQSSIsImNsaWVudF9pZCI6ImFlbGl1c3FhIiwic3ViIjoiMSIsImF1dGhfdGltZSI6MTc3NjY3NDUwMywiaWRwIjoibG9jYWwiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYXV0b21hdGlvbiB1c2VyIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvbmFtZWlkZW50aWZpZXIiOiIxMDEwNiIsIlVzZXJJZCI6IjEwMTA2IiwianRpIjoiNjA4MDQyQzIxM0Q5NzUwODlEMTJCMjAxRDQ5OUU0RUQiLCJpYXQiOjE3NzY2NzQ1MDMsInNjb3BlIjpbIklrYXNlLldlYkFQSSJdLCJhbXIiOlsiY3VzdG9tIl19.VdkXqLaGvu1dUqkuHCYbdvqve3UF7zAKSySm77mTju6mi2Y6ppf4N72hv9_ss8Yl4fpC-0-jz_s6wQBzxUjHTi1QCOb8tk703iBv0mdybkTB9Q5jvcuYl48zsD3HLNq-YTzdFV7QKOdGPxS4bCYUBdMt9LfWkl8-4IURo-XaMKA5_V2EIEmaQUY7lRZKb4NidWlckO3OGICSxzpze3tSqkn_WrzNBb2RKWqDB_i6DU91r1dCgs55ZPaplcMHh_hOdHW2YVLgCC2q482DAY6HmQZo77aotmVGKDJ122O_9dZ8sZG8-lzDtSU7LGSX2lvbYABEvFxkTW7uyGRvlUfBxg"
+          "value": "eyJhbGciOiJSUzI1NiIsImtpZCI6IjE1RUI1NjU2NkI0RUMzOTlCMkVEQjg5RDUyOUNCMUU3OTBGN0Y0QzNSUzI1NiIsInR5cCI6ImF0K2p3dCIsIng1dCI6IkZldFdWbXRPdzVteTdiaWRVcHl4NTVEMzlNTSJ9.eyJuYmYiOjE3OTY3MTc1ODYsImV4cCI6MTgzMjcxNzU4NiwiaXNzIjoiaHR0cHM6Ly91YXRpZGVudGl0eS5hZWxpdXNjYXNlLmNvbSIsImF1ZCI6IklrYXNlLldlYkFQSSIsImNsaWVudF9pZCI6ImFlbGl1c3FhIiwic3ViIjoiMSIsImF1dGhfdGltZSI6MTc5NjcxNzU4NiwiaWRwIjoibG9jYWwiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiYXV0b21hdGlvbiB1c2VyIiwiaHR0cDovL3NjaGVtYXMueG1sc29hcC5vcmcvd3MvMjAwNS8wNS9pZGVudGl0eS9jbGFpbXMvbmFtZWlkZW50aWZpZXIiOiIxMDEwNiIsIlVzZXJJZCI6IjEwMTA2IiwianRpIjoiOTZEOUI4NjkzREQzNEVFMDM4NzQ0QjVCNkUzRjRERUYiLCJpYXQiOjE3OTY3MTc1ODYsInNjb3BlIjpbIklrYXNlLldlYkFQSSIsIm9mZmxpbmVfYWNjZXNzIl0sImFtciI6WyJjdXN0b20iXX0.YmP2WMhQ1IOfL5cFPGeovT-73za5qvKgbyWE0NmRN7_aHWYjOxnFoeLfE_Cdv3YHkZyykKrII0ota1MIIxueg83-4P2HDU-egrnvnW_2fSYIpXgGXk7ywZJtFG17CGZHC-KOyYDFaOfQIMAhlCS_P9ptu-JJ47EwNRP23xMxJs0sUQVYibykg-pS9pmUzk1Ormr_7O_wHvAPMWvbkHFI-11dzpm1zRLo7pwX22b8d0Sa467s8-XHzD_nDBTGqBy287JzzkkMt4py9_4ZP6QNTI3BnFXFjfgDo_4xhmIze5lLyIvZBlgTMA2G8TqsoFwMyp7XBeDc83KrqONeQqTP7g"
         },
         {
           "name": "14",
@@ -126,15 +149,11 @@
         },
         {
           "name": "pendingUnassignedCount",
-          "value": "5"
+          "value": "9"
         },
         {
           "name": "taskTodayCount",
           "value": "0"
-        },
-        {
-          "name": "mail.selected.account.id",
-          "value": "38"
         },
         {
           "name": "isBSNotifyBadgeBlinking",
@@ -155,6 +174,23 @@
         {
           "name": "taskReminderCount",
           "value": "0"
+        },
+        {
+          "name": "taskSubItemCounts",
+          "value": "{\"tasksInboxCount\":54,\"tasksOutboxCount\":97,\"userDailyTasksCount\":0,\"upcomingTasksCount\":0,\"firmOverdueTasksCount\":2569,\"overdueTasksCount\":54,\"completedTasksCount\":0,\"firmDailyTasksCount\":0,\"firmCompletedTasksCount\":57}"
+        }
+      ]
+    },
+    {
+      "origin": "https://www.google.com",
+      "localStorage": [
+        {
+          "name": "rc::a",
+          "value": "a21ob2NnMXg0dGNjag=="
+        },
+        {
+          "name": "rc::f",
+          "value": "0aAEONSEvDFE2JSgECAbc9TKYOFIT46Soa3TkAUvc0jeIWXwUjXKMRcaAuYlZWNN_KC4Y77fY"
         }
       ]
     }
