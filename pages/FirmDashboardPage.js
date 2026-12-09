@@ -4,6 +4,7 @@ const { CaseCreationPage } = require("./CaseCreationPage");
 const { MessageForm } = require("./components/MessageForm");
 const { BasePage } = require('./BasePage');
 const endpoints = require('../config/endpoints');
+const routes = require('../config/routes');
 
 class FirmDashboardPage extends BasePage {
     constructor(page) {

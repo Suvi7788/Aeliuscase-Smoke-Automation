@@ -11,13 +11,13 @@ export class DocumentDownloadComponent {
     }
 
     async downloadDocument() {
+        await this.documentOptions.click();
         const [download] = await Promise.all([
             this.page.waitForEvent('download'),
-            this.documentOptions.click(),
-            this.downloadBtn.click
+            this.downloadBtn.click()
         ]);
 
-        expect(download).toBeTruthy();
+        expect(download.suggestedFilename()).toBeTruthy();
     }
 
     async downloadLetterTemplate() {

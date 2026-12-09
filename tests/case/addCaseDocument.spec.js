@@ -4,7 +4,7 @@ const { Menu } = require("../../pages/Menu");
 const { CaseTabs } = require("../../pages/case/CaseTabs");
 const { CaseDocsSection } = require("../../pages/case/CaseDocsSection");
 const caseData = require("../../data/caseData.json");
-const DocumentUploadComponent = require("../../pages/documents/components/documentUpload.component");
+const { DocumentUploadComponent } = require("../../pages/documents/components/documentUpload.component");
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');

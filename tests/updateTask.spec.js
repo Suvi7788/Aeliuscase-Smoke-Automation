@@ -29,7 +29,7 @@ test.describe('Update Task', () => {
         const firmDashboardPage = new FirmDashboardPage(page);
         const firmTaskListPage = new FirmTaskListPage(page);
         const taskForm = new TaskForm(page);
-        await menu.navigate("task","firmTaskList");
+        await menu.navigate("task","tasksInbox");
         await firmDashboardPage.viewAddedTask();
         await taskForm.navigateToEdit();
         await taskForm.editTaskDetails(taskData.EditedDescription);

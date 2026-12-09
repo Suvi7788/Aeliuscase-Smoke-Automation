@@ -53,7 +53,11 @@ class LettersSection {
         expect(download).toBeTruthy();
     }
     async downloadComposedLetter() {
-        await this.clickDownloadComposedLetter.click();
+        const [download] = await Promise.all([
+            this.page.waitForEvent('download'),
+            this.clickDownloadComposedLetter.click()
+        ]);
+        expect(download.suggestedFilename()).toBeTruthy();
     }
     async verifyDownload() {
         expect(download).toBeTruthy();

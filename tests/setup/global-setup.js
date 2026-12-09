@@ -3,8 +3,9 @@ const path = require('path');
 const { chromium } = require('@playwright/test');
 const { LoginPage } = require('../../pages/LoginPage');
 
-// ENV defaults to uat
-const ENV = process.env.ENV || 'uat';
+// ENV defaults to qa — must match the default in playwright.config.js,
+// otherwise the fresh login is saved to a different storageState file than the tests use.
+const ENV = process.env.ENV || 'qa';
 
 // Load the matching env file (so globalSetup also has BASE_URL/creds)
 dotenv.config({ path: path.resolve(process.cwd(), `.env.${ENV}`) });

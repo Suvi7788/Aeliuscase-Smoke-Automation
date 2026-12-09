@@ -38,8 +38,8 @@ class ReferforVocationalServicesForm {
 
     }
 
-    navigateToReferforVocationalServicesEditMode() {
-        this.ReferforVocationalServicesFormEdit.click();
+    async navigateToReferforVocationalServicesEditMode() {
+        await this.ReferforVocationalServicesFormEdit.click();
 
     }
 
@@ -73,7 +73,7 @@ class ReferforVocationalServicesForm {
 
             // If that doesn't work, click the label
             if (!await this.rtwsppRadioButton.isChecked()) {
-                await this.rtwsppLabel.click();
+                await this.rtwsppRadioButton.click();
             }
         }
 

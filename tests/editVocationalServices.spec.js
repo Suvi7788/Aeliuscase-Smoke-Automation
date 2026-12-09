@@ -1,7 +1,7 @@
 const { test } = require("@playwright/test");
 const { Menu } = require("../pages/Menu");
 const caseData = require("../data/caseData.json");
-const { CaseSummarySection } = require("../pages/case/CaseSummarySection");
+const CaseSummarySection = require("../pages/case/CaseSummarySection");
 const { ReferforVocationalServicesForm } = require("../pages/components/ReferforVocationalServicesForm");
 
 test.describe('Case Summary', () => {

@@ -8,8 +8,8 @@ class CaseNoteListPage extends BasePage {
         super(page)
         this.page = page;
         this.AddNoteBtn = this.page.locator('button[ptooltip="New Note"]');
-        this.selectPeriodForPrint = this.page.locator("//span[@aria-label='Select Period']");
-        this.selectThisWeekForPrint = this.page.locator("//span[@class='ng-star-inserted'][normalize-space()='This Week']");
+        this.periodForPrintDropdown = this.page.locator("//span[@aria-label='Select Period']");
+        this.thisWeekPrintOption = this.page.locator("//span[@class='ng-star-inserted'][normalize-space()='This Week']");
         this.noteOptions = this.page.locator("//button[@ptooltip='Options']").first();
         this.noteViewBtn = this.page.getByText('View Note', { exact: true }).first();
         this.noteEditBtn = this.page.getByText('Edit Note', { exact: true }).first();
@@ -31,11 +31,11 @@ class CaseNoteListPage extends BasePage {
     }
 
     async selectPeriodForPrint(){
-        await this.selectPeriodForPrint.click();
+        await this.periodForPrintDropdown.click();
     }
 
     async selectThisWeekForPrint(){
-        await this.selectThisWeekForPrint.click();
+        await this.thisWeekPrintOption.click();
     }
 
     async viewNote(){

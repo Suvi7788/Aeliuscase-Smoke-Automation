@@ -21,6 +21,6 @@ test.describe('DownloadComposedLetter', () => {
         await menu.searchForCase(caseData.caseNo);
         await caseOverview.caseTabs.open('letters');
         const lettersSection = new LettersSection(page);
-        await lettersSection.downloadLetter();
+        await lettersSection.downloadComposedLetter();
     })
 })

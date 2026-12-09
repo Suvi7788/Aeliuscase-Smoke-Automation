@@ -15,11 +15,10 @@ test.describe('Send Email', () => {
         const menu = new Menu(page);
         const emailInboxSection = new EmailInboxSection(page);
         await menu.navigate("email", "emailInbox");
-        await page.context().storageState({ path: 'auth/email-auth.json' });
         await emailInboxSection.openComposeForm();
         // await emailInboxSection.selectFromEmail(emailData.outlook);
+        // composeEmail() fills the form and clicks Send
         await emailInboxSection.composeEmail(emailData.toEmail, emailData.subject, emailData.message);
-        await emailInboxSection.sendEmail();
         await expect(emailInboxSection.page.locator('div.p-toast-detail', { hasText: 'Email successfully sent' })).toBeVisible();
     })
 })

@@ -8,6 +8,7 @@ const SettlementSection = require("../../../pages/case/SettlementSection");
 const SettlementNotesSection = require("../../../pages/case/SettlementNotesSection");
 const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
 const settlementData = require("../../../data/settlementData.json");
+const caseData = require("../../../data/caseData.json");
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });

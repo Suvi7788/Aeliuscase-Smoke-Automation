@@ -1,10 +1,10 @@
 const messageData = require("../../data/messageData.json");
+const { resolveCaseNo, caseOptionName } = require("../../config/testCase");
 
 class MessageForm {
     constructor(page) {
         this.page = page;
         this.CaseNo = page.locator('p-autocomplete[formcontrolname="phoneCallMessageCases"] input');
-        this.CaseValue = page.locator('span:has-text("AE00147 - Automation vs DO NOT DELETE")');
         this.ForField = page.locator('p-autocomplete[formcontrolname="phoneCallMessageAssignee"] input[role="combobox"]');
         this.ForValue = page.getByRole('option', { name: messageData.AssigneeValue });
         this.Details = page.locator('div.ql-editor');
@@ -25,9 +25,10 @@ class MessageForm {
     }
 
     async fillMessageForm(caseNo, user, Details, dateOffset = 1) {
+        const resolvedCaseNo = resolveCaseNo(caseNo);
         await this.CaseNo.click();
-        await this.CaseNo.fill(caseNo);
-        await this.CaseValue.click();
+        await this.CaseNo.fill(resolvedCaseNo);
+        await this.page.getByRole('option', { name: caseOptionName(resolvedCaseNo) }).click();
         await this.ForField.click();
         await this.ForField.fill(user);
         await this.ForValue.click();
