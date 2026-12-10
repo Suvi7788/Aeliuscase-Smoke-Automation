@@ -47,7 +47,8 @@ class RecordPanel {
             this.page.waitForResponse(r => isCreateRequest(r.request())),
             this.saveBtn.click(),
         ]);
-        expect(response.ok(), `${what} API ${response.url()} returned ${response.status()}`).toBeTruthy();
+        const detail = response.ok() ? '' : `: ${(await response.text().catch(() => '')).slice(0, 500)}`;
+        expect(response.ok(), `${what} API ${response.url()} returned ${response.status()}${detail}`).toBeTruthy();
         await expect(this.root).toBeHidden();
         return response;
     }

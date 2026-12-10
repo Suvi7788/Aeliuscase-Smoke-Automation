@@ -21,7 +21,11 @@ test.describe('Delete Document', () => {
     // Deletes only a template this test uploaded (previously the first deletable template of the firm library)
     test('Delete Letter Template @smoke', async ({ page }) => {
         const templates = new LetterTemplatesPage(page);
-        const name = await templates.uploadOwnTemplate();
-        await templates.deleteOwnTemplate(name);
+        try {
+            const name = await templates.uploadOwnTemplate();
+            await templates.deleteOwnTemplate(name);
+        } finally {
+            await templates.cleanupOwnTemplate();   // no-op once the own template was deleted
+        }
     })
 });

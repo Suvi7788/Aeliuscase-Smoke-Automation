@@ -122,10 +122,15 @@ class NoteForm {
             && /\/api\/CaseNote\/?$/i.test(new URL(r.url()).pathname));
         this.pendingUpdate.catch(() => {});
         await editor.fill(updatedDescription);
-        if (await this.editPanel.root.isVisible()) {
-            await expect(editor).toContainText(updatedDescription);
-            await expect(this.editPanel.saveBtn).toBeEnabled();
-        }
+        // Wait for one of the two outcomes: the app saved and closed the panel by itself (that PUT is verified in
+        // saveEditedNote), or the panel shows the new text with an enabled Save. Checked repeatedly: the auto-save can
+        // close the panel at any moment (a single visibility check raced with it).
+        await expect(async () => {
+            if (!await this.editPanel.root.isVisible()) return;
+            await expect(editor).toContainText(updatedDescription, { timeout: 1000 });
+            await this.editPanel.expectNoInvalidFields();   // a disabled Save then names the offending fields
+            await expect(this.editPanel.saveBtn).toBeEnabled({ timeout: 1000 });
+        }).toPass({ timeout: 15000 });
     }
 
     // 'Add Task' on a new note: the task date must be picked in the calendar (a typed date never reaches the form,

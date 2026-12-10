@@ -19,7 +19,6 @@ test.describe('view delete activity', () => {
         await activitySection.addOwnActivity(summary);
         await activitySection.deleteOwnActivity(summary);
         own.untrack(summary);
-        await activitySection.viewDeletedActivities();
         await activitySection.expectDeletedActivityListed(summary);
     })
 })

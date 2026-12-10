@@ -65,10 +65,14 @@ class SettlementSection {
     }
 
     // Kept for the note specs: opens the panel of the first injury whether or not it has a settlement
+    // (the hover menu re-renders while it opens, detaching the icon: re-hover and retry the click as one step)
     async openSettlementPanel() {
-        await this.showInjuries();
-        await this.dollarIcons.first().click();
+        await expect(async () => {
+            await this.showInjuries();
+            await this.dollarIcons.first().click({ timeout: 5000 });
+        }).toPass({ timeout: 60000 });
         await this.page.mouse.move(400, 700);
+        await expect(this.settlementNotesBtn).toBeVisible();
     }
 
     async pick(formControl, optionText) {

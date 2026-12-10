@@ -14,6 +14,31 @@ class ActivitySection {
         this.form = new ActivityForm(page);
     }
 
+    // First page of the case's activity list (GET /api/CaseActivity/CaseActivityByCaseId/<id>?page=1; the automation
+    // case has ~2600 activities). Acting before the list has loaded is lost on re-render. Arm before the navigation.
+    listLoaded() {
+        return this.page.waitForResponse(r => {
+            const url = new URL(r.url());
+            return /\/api\/CaseActivity\/CaseActivityByCaseId\/\d+$/.test(url.pathname) && url.searchParams.get('page') === '1';
+        }, { timeout: 90000 });
+    }
+
+    // The list shows placeholder rows (no buttons) until it has rendered; a row with a Delete button marks real data.
+    // On UAT this usually takes ~6s but intermittently stays on placeholders for 30s+ (performance, see report).
+    async waitForRenderedList() {
+        await expect(this.tabPanel.getByRole('row').filter({ has: this.page.locator('button:has(.pi-trash)') }).first(),
+            'the Activity list did not render').toBeVisible({ timeout: 90000 });
+    }
+
+    // Opens the Activity tab of the open case and waits for its list
+    async openTab(caseTabs) {
+        const loaded = this.listLoaded();
+        await caseTabs.open('activity');
+        await loaded;
+        await expect(this.activityBtn).toBeVisible();
+        await this.waitForRenderedList();
+    }
+
     row(summary) {
         return this.tabPanel.getByRole('row').filter({ hasText: summary });
     }
@@ -70,23 +95,28 @@ class ActivitySection {
 
     /** Reloads the case and reopens the Activity tab, then checks how many rows carry the summary. */
     async expectPersistedCount(summary, caseTabs, count) {
+        const loaded = this.listLoaded();
         await this.page.reload();
         await caseTabs.open('activity');
+        await loaded;
         await expect(this.activityBtn).toBeVisible();
+        await this.waitForRenderedList();
         await expect(this.row(summary)).toHaveCount(count, { timeout: 30000 });
     }
 
-    /** The list toggles in place; the button then reads 'Hide Deleted Activities'. A click while the list refreshes is lost, so retry. */
-    async viewDeletedActivities() {
+    /**
+     * Shows the deleted activities and checks the deleted one is listed there. The toggle filters in place (no request);
+     * a list refresh still in flight (e.g. after a delete) re-renders the active list and resets it, so toggle again
+     * until the deleted view is shown together with the row.
+     */
+    async expectDeletedActivityListed(summary) {
         const hideBtn = this.page.getByRole('button', { name: 'Hide Deleted Activities' });
         await expect(async () => {
             if (!await hideBtn.isVisible()) await this.viewDeletedActivitiesBtn.click();
             await expect(hideBtn).toBeVisible({ timeout: 5000 });
-        }).toPass({ timeout: 30000 });
-    }
-
-    async expectDeletedActivityListed(summary) {
-        await expect(this.row(summary)).toHaveCount(1, { timeout: 30000 });
+            await expect(this.row(summary)).toHaveCount(1, { timeout: 10000 });
+            await expect(hideBtn).toBeVisible({ timeout: 1000 });
+        }, `deleted activity '${summary}' is not listed under Show Deleted Activities`).toPass({ timeout: 60000 });
     }
 }
 module.exports = { ActivitySection };

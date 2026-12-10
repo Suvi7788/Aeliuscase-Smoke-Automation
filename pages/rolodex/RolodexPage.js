@@ -42,17 +42,31 @@ class RolodexPage {
         return this.rows.filter({ hasText: new RegExp(`^\\s*${escape(name)}\\s+${escape(type)}\\s*$`) });
     }
 
-    // Filters the list and waits until it has settled: only matching entries, as many as the 'Rolodex (N)' title counts
-    // (the filter applies asynchronously and the list is briefly empty while it re-renders)
+    // Filters the list and waits until it has settled. The app pages through POST /api/Rolodex/AllEamsRolodexes
+    // ({ searchText, pagination }) until a page comes back empty; the list must then show exactly that many entries,
+    // all matching. (The list is briefly 'Rolodex (0)' and empty while the filter applies: that state must not count
+    // as "no match", or ensureOwnCompany/ensureOwnPerson would create a duplicate dedicated record.)
     async search(term) {
+        let total = 0;
+        const lastPage = this.page.waitForResponse(async r => {
+            if (!/\/api\/Rolodex\/AllEamsRolodexes$/.test(new URL(r.url()).pathname)) return false;
+            let body;
+            try { body = r.request().postDataJSON(); } catch { return false; }
+            if (!body || body.searchText !== term) return false;
+            const data = (await r.json().catch(() => ({}))).data || [];
+            total += data.length;
+            return data.length === 0;
+        }, { timeout: 30000 });
+        if (await this.searchInput.inputValue() === term) await this.searchInput.fill('');
         await this.searchInput.fill(term);
+        await lastPage;
         await expect.poll(async () => {
             const title = await this.title.textContent().catch(() => '');
-            const total = Number((title.match(/\((\d+)\)/) || [])[1]);
+            const shown = Number((title.match(/\((\d+)\)/) || [])[1]);
             const rows = await this.rows.count();
             const others = await this.rows.filter({ hasNotText: term }).count();
-            return others === 0 && rows === total;
-        }, { message: `Rolodex list was not filtered by '${term}'`, timeout: 20000 }).toBe(true);
+            return others === 0 && rows === total && shown === total;
+        }, { message: `Rolodex list was not filtered by '${term}' (search returned ${total} entries)`, timeout: 20000 }).toBe(true);
     }
 
     async expectListed(...parts) {

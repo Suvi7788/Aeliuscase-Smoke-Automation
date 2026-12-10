@@ -16,9 +16,8 @@ const openCaseActivity = async (page) => {
     const menu = new Menu(page);
     const caseOverview = new CaseOverviewPage(page);
     await menu.searchForCase(caseData.caseNo);
-    await caseOverview.caseTabs.open('activity');
     const activitySection = new ActivitySection(page);
-    await activitySection.activityBtn.waitFor();
+    await activitySection.openTab(caseOverview.caseTabs);
     return { activitySection, caseTabs: caseOverview.caseTabs };
 };
 

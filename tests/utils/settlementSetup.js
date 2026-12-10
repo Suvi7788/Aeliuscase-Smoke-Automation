@@ -5,7 +5,7 @@ const SettlementSection = require('../../pages/case/SettlementSection');
 const { Menu } = require('../../pages/Menu');
 const settlementData = require('../../data/settlementData.json');
 const partyData = require('../../data/partyData.json');
-const { uniquePartyComment } = require('./partySetup');
+const { uniqueParty } = require('./partySetup');
 
 // Clearly identifiable, unique text for settlement sub-records (deduction / PD rating / cost / bill descriptions)
 const uniqueSettlementText = (kind, label) => `Test Automation ${kind} ${label} ${Date.now()}`;
@@ -22,9 +22,10 @@ const deductionCleanup = (description, ref) => async (page) => {
 };
 
 async function openParties(page) {
+    const parties = new PartiesSection(page);          // created first: it keeps the party list the case loads
     await new Menu(page).searchForCase(settlementData.caseNo);
-    await new CaseTabs(page).open('parties');
-    return new PartiesSection(page);
+    await parties.openTab(new CaseTabs(page));
+    return parties;
 }
 
 /**
@@ -33,10 +34,10 @@ async function openParties(page) {
  */
 async function setupOwnDefenseParty(page, label, own) {
     const parties = await openParties(page);
-    const comment = uniquePartyComment(`Settlement ${label}`);
-    own.trackParty(partyData.defenseAttorney, comment);
-    const party = await parties.createOwnParty(partyData.defenseAttorney, partyData.companyName, comment);
-    return { id: party.id, company: party.company, comment };
+    const values = uniqueParty(`Settlement ${label}`);
+    own.trackParty(partyData.defenseAttorney, values.comment);
+    const party = await parties.createOwnParty(partyData.defenseAttorney, values);
+    return { id: party.id, company: party.company, comment: values.comment };
 }
 
 /**
@@ -45,9 +46,10 @@ async function setupOwnDefenseParty(page, label, own) {
  */
 async function setupOwnMedicalBill(page, label, own) {
     const parties = await openParties(page);
-    const comment = uniquePartyComment(`Medical Summary ${label}`);
+    const values = uniqueParty(`Medical Summary ${label}`);
+    const comment = values.comment;
     own.trackParty(partyData.medicalProvider, comment, { hasBill: true });
-    const party = await parties.createOwnParty(partyData.medicalProvider, partyData.companyName, comment);
+    const party = await parties.createOwnParty(partyData.medicalProvider, values);
     const partyForm = new PartyForm(page);
     await parties.openOwnParty(partyData.medicalProvider, comment);
     await partyForm.addMedicalBilling();
@@ -58,13 +60,13 @@ async function setupOwnMedicalBill(page, label, own) {
     return { company: party.company, billed: settlementData.medicalBill };
 }
 
-/** PD ratings need a doctor: the test adds its own Medical Provider party (its company carries the doctor). */
+/** PD ratings need a doctor: the test adds its own Medical Provider party with its own unique doctor. */
 async function setupOwnMedicalProvider(page, label, own) {
     const parties = await openParties(page);
-    const comment = uniquePartyComment(`PD Rating ${label}`);
-    own.trackParty(partyData.medicalProvider, comment);
-    const party = await parties.createOwnParty(partyData.medicalProvider, partyData.companyName, comment);
-    return { id: party.id, company: party.company };
+    const values = uniqueParty(`PD Rating ${label}`);
+    own.trackParty(partyData.medicalProvider, values.comment);
+    const party = await parties.createOwnParty(partyData.medicalProvider, values);
+    return { id: party.id, company: party.company, doctor: values.doctor };
 }
 
 /** Leftover removal of an own PD rating (ref.id is set once it was saved). */

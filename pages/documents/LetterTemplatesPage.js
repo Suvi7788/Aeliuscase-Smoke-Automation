@@ -1,7 +1,19 @@
 const { expect } = require('@playwright/test');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const FIXTURE = 'tests/fixtures/testLetterTemplate.docx';
 const FIXTURE_NAME = /^testLetterTemplate/i;
+
+// The upload dialog silently skips a file whose name is already in the library ('Template with the name ... is
+// already exists' toast), so each upload uses a uniquely named copy of the fixture: testLetterTemplate-<stamp>.docx
+function uniqueFixtureCopy() {
+    const name = `testLetterTemplate-${new Date().toISOString().replace(/[-:.TZ]/g, '')}.docx`;
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'letter-template-')), name);
+    fs.copyFileSync(FIXTURE, file);
+    return { file, name };
+}
 
 /**
  * Firm letter template library (Documents -> Letter Templates).
@@ -14,6 +26,7 @@ class LetterTemplatesPage {
     constructor(page) {
         this.page = page;
         this.rows = page.getByRole('row');
+        this.uploadedName = null;   // set once this test's upload was recorded; cleared when it is deleted
     }
 
     // Opens the library and returns the template names the app loaded (GET /api/Letters/AllTemplates)
@@ -37,17 +50,19 @@ class LetterTemplatesPage {
         return this.rows.evaluateAll((rows, n) => rows.findIndex(r => [...r.querySelectorAll('input')].some(i => i.value === n)), name);
     }
 
-    // Uploads the fixture template and returns the name of the ONE template it added
+    // Uploads a uniquely named copy of the fixture template and returns its name (the ONE template it added)
     async uploadOwnTemplate() {
+        const own = uniqueFixtureCopy();
         const before = await this.open();
+        expect(before, 'the unique template name is already in the library').not.toContain(own.name);
         await this.page.locator('button[ptooltip="Upload new letter templates"]').click();
         const [chooser] = await Promise.all([
             this.page.waitForEvent('filechooser'),
             this.page.getByRole('button', { name: 'Add More' }).click(),
         ]);
-        await chooser.setFiles(FIXTURE);
+        await chooser.setFiles(own.file);
         const dialog = this.page.getByRole('dialog').filter({ hasText: 'Upload Letter Templates' });
-        await expect(dialog.getByRole('row').filter({ hasText: 'testLetterTemplate' })).toBeVisible();
+        await expect(dialog.getByRole('row').filter({ hasText: own.name })).toBeVisible();
         // the file may start uploading on its own (Start Upload then becomes disabled)
         const startUpload = dialog.getByRole('button', { name: 'Start Upload' });
         if (await startUpload.isEnabled()) await startUpload.click();
@@ -56,13 +71,14 @@ class LetterTemplatesPage {
         const recorded = this.page.waitForResponse(r => r.request().method() === 'POST' && /\/api\/Letters\/Upload\/Record/i.test(new URL(r.url()).pathname));
         await this.page.getByRole('button', { name: /^Co[nm]firm All$/ }).click();
         expect((await recorded).ok(), 'letter template upload').toBeTruthy();
+        this.uploadedName = own.name;
         await expect(this.page.getByText('File Uploaded Successfully').first()).toBeVisible();
 
         await this.page.goto('/dashboard');
         const after = await this.open();
         const added = after.filter(n => !before.includes(n) && FIXTURE_NAME.test(n));
-        expect(added, 'exactly one new automation letter template').toHaveLength(1);
-        return added[0];
+        expect(added, 'exactly the uploaded automation letter template was added').toEqual([own.name]);
+        return own.name;
     }
 
     // Deletes the template this test uploaded (see uploadOwnTemplate) and checks it is gone after reloading
@@ -78,6 +94,20 @@ class LetterTemplatesPage {
         await expect(this.page.getByText(`Document - ${name} deleted successfully`).first()).toBeVisible();
         await this.page.goto('/dashboard');
         expect(await this.open(), 'template removed from the library').not.toContain(name);
+        if (this.uploadedName === name) this.uploadedName = null;
+    }
+
+    // afterEach: removes this test's own uploaded template if the test failed before deleting it (exact unique name only)
+    async cleanupOwnTemplate() {
+        const name = this.uploadedName;
+        if (!name) return;
+        try {
+            await this.page.goto('/dashboard');
+            if ((await this.open()).includes(name)) await this.deleteOwnTemplate(name);
+        } catch (e) {
+            console.warn(`Letter template cleanup failed, check the library for '${name}': ${e.message.split('\n')[0]}`);
+        }
+        this.uploadedName = null;
     }
 }
 

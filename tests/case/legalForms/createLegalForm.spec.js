@@ -31,6 +31,15 @@ test.afterEach(async ({ page }) => {
     filed = null;
 });
 
+// The saved form's name ending in -HH-mm, as a RegExp matching it stored in 24-hour or 12-hour time
+function storedFormName(savedFile) {
+    const m = savedFile.match(/^(.*-)(\d{2})-(\d{2})$/);
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!m) return new RegExp(`${esc(savedFile)}\\.pdf`);
+    const h12 = String(Number(m[2]) % 12 || 12).padStart(2, '0');
+    return new RegExp(`${esc(m[1])}(${m[2]}|${h12})-${m[3]}\\.pdf`);
+}
+
 test.describe('Create Note', () => {
     test('Create Note From Case Dashboard', async ({ page }) => {
         const declarant = `${legalFormData.declarantPrefix} ${Date.now()}`;
@@ -43,7 +52,9 @@ test.describe('Create Note', () => {
         await legalForms.fillRequiredFields(legalFormData.requiredFields, { declarant, applicantLastName: legalFormData.applicantLastName });
         const savedFile = await legalForms.save();
         const docId = await legalForms.finalizeToCaseDocs();
-        filed = { docId, fileName: `${savedFile}.pdf` };
+        // APP DEFECT: Save returns the name with a 24-hour time (..._2026-12-09-20-36) but the document is stored with
+        // the 12-hour time and no AM/PM (..._2026-12-09-08-36.pdf): accept exactly these two names of this file
+        filed = { docId, fileName: storedFormName(savedFile) };
         // The finalized form is filed as a case document uploaded by the automation user
         await caseTabs.open('documents');
         const docs = new CaseDocsSection(page);

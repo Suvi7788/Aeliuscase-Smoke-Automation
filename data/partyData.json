@@ -30,7 +30,11 @@
     "vocationalRehab": "Vocational Rehab",
     "wcab": "WCAB",
     "witnesses": "Witnesses",
-    "companyName": "Med",
+    "companyName": "Test Automation Party Company",
     "comments": "Test Comments",
-    "doctorName": "Dr. John Doe"
+    "doctorName": "Dr Test Automation",
+    "ownCommentPrefix": "Test Automation Party",
+    "billedAmount": "1000",
+    "updatedBilledAmount": "1500",
+    "applicantStreetPrefix": "Test Automation Street"
 }

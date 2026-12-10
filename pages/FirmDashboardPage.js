@@ -23,6 +23,13 @@ class FirmDashboardPage extends BasePage {
         // Redesigned dashboard: the Messages tile was removed; new phone messages are created from the top-bar icon
         this.newPhoneMessageIcon = page.locator('i[ptooltip="New Phone Message"]');
         this.messagesTileTitle = page.getByText(/^\s*Messages \(\d+\)\s*$/);
+        // The mail tile doubles as the Messages tile: with its 'Email Inbox' switch off it shows 'Messages (n)' (the
+        // upcoming phone messages, with 'Create New Message' / 'Delete Message'). Header bar = title + switch.
+        this.mailTileHeader = page.locator('div')
+            .filter({ has: page.getByText(/Recent Emails \/ Inbox|Internal Inbox|^\s*Messages \(\d+\)/) })
+            .filter({ has: page.locator('.p-inputswitch') }).last();
+        this.emailInboxSwitch = this.mailTileHeader.getByRole('switch');
+        this.switchedToMessages = false;
         // Redesigned dashboard: each tile has a "Print" dropdown (PrimeNG combobox) scoped to its tile header
         this.taskPrintBtn = this.tilePrintDropdown('Upcoming Tasks (');
         this.eventPrintBtn = this.tilePrintDropdown('Upcoming Events (');
@@ -105,10 +112,56 @@ class FirmDashboardPage extends BasePage {
         return this.messageForm.saveNew();
     }
 
-    // Precondition of the tile-based message tests: the redesigned dashboard no longer has a Messages tile
-    async expectMessagesTile() {
-        await expect(this.messagesTileTitle, 'Messages tile is not on the dashboard (removed in the dashboard redesign)')
-            .toBeVisible();
+    // Switches the mail tile to its Messages view (waits for the upcoming phone messages to load).
+    // Call restoreEmailInboxView() afterwards: the switch is the user's dashboard setting.
+    async showMessagesTile() {
+        await expect(this.mailTileHeader).toBeVisible();
+        if (await this.emailInboxSwitch.isChecked()) {
+            const loaded = this.page.waitForResponse(r => /\/api\/PhoneCallMessage\/GetUpcomingPhoneCallMessagesDashboard/i.test(r.url()));
+            await this.mailTileHeader.locator('.p-inputswitch').click();
+            this.switchedToMessages = true;
+            const response = await loaded;
+            expect(response.ok(), `Messages tile list returned HTTP ${response.status()}`).toBeTruthy();
+        }
+        await expect(this.messagesTileTitle, 'Messages view of the dashboard mail tile').toBeVisible();
+    }
+
+    // Puts the 'Email Inbox' switch back on if this test turned it off (cleanup: a failure is reported, not thrown)
+    async restoreEmailInboxView() {
+        if (!this.switchedToMessages) return;
+        try {
+            if (!await this.emailInboxSwitch.isChecked()) await this.mailTileHeader.locator('.p-inputswitch').click();
+            await expect(this.emailInboxSwitch).toBeChecked();
+            this.switchedToMessages = false;
+        } catch (e) {
+            console.warn(`Could not switch the dashboard mail tile back to 'Email Inbox': ${e.message.split('\n')[0]}`);
+        }
+    }
+
+    // Innermost card of the Messages tile holding the own message (its unique subject) and its Delete Message button
+    messageTileRow(subject) {
+        return this.page.locator('div').filter({ hasText: subject })
+            .filter({ has: this.page.locator('[ptooltip="Delete Message"]') }).last();
+    }
+
+    // Deletes only the own message from the Messages tile: waits for its DELETE request and checks it is gone
+    async deleteOwnMessageFromTile(subject) {
+        const row = this.messageTileRow(subject);
+        await expect(row, 'own message is not listed in the Messages tile').toBeVisible();
+        await row.locator('[ptooltip="Delete Message"]').click();
+        const [response] = await Promise.all([
+            this.page.waitForResponse(r => r.request().method() === 'DELETE' && /\/api\/PhoneCallMessage\/\d+$/i.test(new URL(r.url()).pathname)),
+            this.page.getByRole('alertdialog').getByRole('button', { name: /Proceed|Yes/ }).click(),
+        ]);
+        expect(response.ok(), `Delete message API returned ${response.status()}`).toBeTruthy();
+        expect((await response.json()).succeeded, 'Delete message API did not succeed').toBe(true);
+        await expect(row).toHaveCount(0);
+    }
+
+    // The Messages tile's own Print control (in its header bar, like the Tasks / Events tiles)
+    async expectMessagesTilePrint() {
+        await expect(this.mailTileHeader.getByRole('combobox', { name: 'Print' }),
+            'Messages tile has no Print option (not in the redesigned dashboard tile)').toBeVisible();
     }
 
     //Verify Message and Task Creation

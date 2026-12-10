@@ -37,8 +37,12 @@ test.describe('Upload Document', () => {
     // Uploads the fixture template, checks it is listed in the library, then removes this test's own upload
     test('Upload Letter Template @smoke', async ({ page }) => {
         const templates = new LetterTemplatesPage(page);
-        const name = await templates.uploadOwnTemplate();
-        await templates.deleteOwnTemplate(name);
+        try {
+            const name = await templates.uploadOwnTemplate();
+            await templates.deleteOwnTemplate(name);
+        } finally {
+            await templates.cleanupOwnTemplate();   // no-op once the own template was deleted
+        }
     })
 
 })

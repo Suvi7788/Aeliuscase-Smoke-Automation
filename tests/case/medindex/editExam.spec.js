@@ -16,10 +16,10 @@ test.afterEach(async ({ page }) => {
 
 test.describe('edit Medindex', () => {
     test('edit Medindex @smoke', async ({ page }) => {
-        const { medIndex, caseTabs } = await setupOwnProvider(page, 'Edit', own);
+        const { medIndex, caseTabs, provider } = await setupOwnProvider(page, 'Edit', own);
         const requestor = uniqueRequestor('Edit');
         own.trackExam(requestor);
-        await medIndex.createOwnExam(partyData.companyName, requestor);
+        await medIndex.createOwnExam(provider.company, requestor);
         await medIndex.updateOwnExamStatus(requestor, medIndexData.updatedStatus);
         await medIndex.reopen(caseTabs);
         await expect(medIndex.row(requestor)).toContainText(medIndexData.updatedStatus);

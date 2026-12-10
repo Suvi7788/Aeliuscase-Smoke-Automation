@@ -34,10 +34,10 @@ const uniqueEvent = (entryPoint) => {
 test.describe('Event Creation', () => {
     test('Create Firm Dashboard Event', async ({ page }) => {
         const firmDashboardPage = new FirmDashboardPage(page);
-        const eventForm = new EventForm(page);
         const { subject, description } = uniqueEvent('Firm Dashboard');
         await firmDashboardPage.createFirmDashboardEvent(eventData.caseNo, subject, eventData.Assignee, description);
-        await eventForm.verifyEventListed(subject);
+        // The Upcoming Events tile shows a scrolling card list (54+ events): locate the own event's card in it
+        await firmDashboardPage.eventList.expectListed(description);
     })
 
     test('Create Case Dashboard Event', async ({ page }) => {
@@ -55,10 +55,10 @@ test.describe('Event Creation', () => {
         const firmEventListPage = new FirmEventListPage(page);
         const menu = new Menu(page);
         await menu.navigate("calendar","firmEventList");
-        const eventForm = new EventForm(page);
         const { subject, description } = uniqueEvent('Firm Event List');
         await firmEventListPage.createFirmEventListEvent(eventData.caseNo, subject, eventData.Assignee, description);
-        await eventForm.verifyEventListed(subject);
+        // The firm list (grouped by date) renders only part of its rows: search + scroll until the own event appears
+        await firmEventListPage.eventList.expectListed(description);
     })
 
 

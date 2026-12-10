@@ -218,11 +218,16 @@ class CaseDocsSection {
         await expect(this.page.getByRole('alert').filter({ hasText: 'The ZIP file is successfully downloaded' }).first()).toBeVisible({ timeout: 30000 });
     }
 
-    /** `fileName` (stored file, with extension) is named by the confirm dialog; it defaults to `${name}.pdf`. */
+    /**
+     * `fileName` (stored file, with extension) is named by the confirm dialog; it defaults to `${name}.pdf`.
+     * It may be a RegExp source matching the stored name exactly when the app renames the file (see createLegalForm).
+     */
     async deleteOwn(docId, name, fileName = `${name}.pdf`) {
         await this.clickInRow(docId, 'button[ptooltip="Delete"]');
         const dialog = this.page.getByRole('alertdialog').filter({ hasText: 'Confirm Delete Request' });
-        await expect(dialog).toContainText(`delete file - ${docId} - ${fileName}`);
+        const escape = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const file = fileName instanceof RegExp ? fileName.source : escape(fileName);
+        await expect(dialog).toContainText(new RegExp(`delete file - ${escape(docId)} - ${file}\\?`));
         const deleted = this.page.waitForResponse(r => r.request().method() === 'DELETE' && /\/api\/CaseDocs$/i.test(new URL(r.url()).pathname));
         await dialog.getByRole('button', { name: /Proceed/ }).click();
         const response = await deleted;

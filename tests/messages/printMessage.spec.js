@@ -28,8 +28,14 @@ test.describe('Print Message List', () => {
 })
 
 test.describe('Message Tile Print', () => {
+    // The Messages tile is the dashboard mail tile with its 'Email Inbox' switch off (restored afterwards)
     test('Verify Message Tile Print', async ({ page }) => {
         const firmDashboardPage = new FirmDashboardPage(page);
-        await firmDashboardPage.expectMessagesTile();
+        try {
+            await firmDashboardPage.showMessagesTile();
+            await firmDashboardPage.expectMessagesTilePrint();
+        } finally {
+            await firmDashboardPage.restoreEmailInboxView();
+        }
     })
 })

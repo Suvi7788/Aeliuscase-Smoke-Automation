@@ -16,10 +16,10 @@ test.afterEach(async ({ page }) => {
 
 test.describe('delete Medindex', () => {
     test('delete Medindex @smoke', async ({ page }) => {
-        const { medIndex, caseTabs } = await setupOwnProvider(page, 'Delete', own);
+        const { medIndex, caseTabs, provider } = await setupOwnProvider(page, 'Delete', own);
         const requestor = uniqueRequestor('Delete');
         own.trackExam(requestor);
-        await medIndex.createOwnExam(partyData.companyName, requestor);
+        await medIndex.createOwnExam(provider.company, requestor);
         await medIndex.deleteOwnExam(requestor);
         await medIndex.reopen(caseTabs);
         await expect(medIndex.row(requestor)).toHaveCount(0);

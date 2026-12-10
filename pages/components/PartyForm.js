@@ -7,7 +7,6 @@ class PartyForm {
         this.companyNameInputRolodex = page.locator('button[placeholder="company"]');
         this.companyInput = page.locator('[formcontrolname="company"] input');
 
-        this.companyNameOption = page.getByRole('option', { name: /Med/i }).first();
         this.saveButton = page.getByRole('button', { name: 'Save' });
         // Prior treatment providers: a table in the Applicant's view panel; each provider opens in its own dialog
         const applicantPanel = page.getByRole('tabpanel', { name: /Parties/ }).getByRole('complementary');
@@ -34,20 +33,30 @@ class PartyForm {
         this.deleteBillConfirmButton = page.getByRole('button', { name: 'Proceed' });
 
     }
-    async fillPartyForm(companyName, isFromRolodex) {
-
-        await this.companyInput.fill(companyName);
-
-        if (!isFromRolodex) {
-            await this.companyNameOption.click();
-            this.page.isFromRolodex = isFromRolodex;
+    /**
+     * New party form: types the test's own automation company (no suggestion is picked: suggestions are other cases'
+     * parties, i.e. real business companies), the unique comment and, for a Medical Provider, the unique doctor.
+     * Clicking into the comment closes the suggestion list (Escape would close the whole panel).
+     */
+    async fillOwnParty({ company, comment, doctor }) {
+        const form = this.page.getByRole('complementary').filter({ hasText: 'Add New Party' });
+        await form.locator('[formcontrolname="company"] input').fill(company);
+        await form.locator('textarea[formcontrolname="comments"]').click();
+        await form.locator('textarea[formcontrolname="comments"]').fill(comment);
+        if (doctor) {
+            await expect(form.locator('input[formcontrolname="imrDoctor"]'), 'this party type has no Doctor field').toBeVisible({ timeout: 5000 });
+            await form.locator('input[formcontrolname="imrDoctor"]').fill(doctor);
         }
+        await expect(form.locator('[formcontrolname="company"] input')).toHaveValue(company);
     }
 
-    // Company (autocomplete), the unique doctor name and one 'Record Requested' type (required: Save does nothing otherwise)
+    // Company (typed automation name; the suggestions are other cases' real companies), the unique doctor name and one
+    // 'Record Requested' type (required: Save does nothing otherwise). Clicking the doctor field closes the suggestions.
     async fillPriorTreatmentForm(companyName, doctorName) {
-        await this.priorTreatmentDialog.locator('[formcontrolname="company"] input').fill(companyName);
-        await this.companyNameOption.click();
+        const company = this.priorTreatmentDialog.locator('[formcontrolname="company"] input');
+        await company.fill(companyName);
+        await this.priorTreatmentDoctorInput.click();
+        await expect(company).toHaveValue(companyName);
         await this.priorTreatmentDoctorInput.fill(doctorName);
         await this.priorTreatmentDialog.locator('p-checkbox[formcontrolname="IsMedical"] .p-checkbox-box').click();
         await expect(this.priorTreatmentDialog.locator('p-checkbox[formcontrolname="IsMedical"] input')).toBeChecked();
@@ -160,6 +169,7 @@ class PartyForm {
         const response = await saved;
         expect(response.ok(), `medical bill save: HTTP ${response.status()}`).toBeTruthy();
         await expect(this.saveMedicalBillingBtn).toBeHidden();
+        return { sent: response.request().postDataJSON(), body: await response.json().catch(() => ({})) };
     }
 
     // Number of bills listed on the open party (refreshed from the server after each change)
@@ -178,6 +188,21 @@ class PartyForm {
     async updateMedicalBillForm() {
         await this.billed.click();
         await this.page.keyboard.press('ArrowUp');
+    }
+
+    // Sets the billed amount of the open bill form to an explicit value
+    async setMedicalBillAmount(amount) {
+        await this.billed.fill(String(amount));
+        await expect(this.billed).toHaveValue(new RegExp(String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',?')));
+    }
+
+    // The billed amount of the party's only bill, read from its edit form (closed again without saving)
+    async medicalBillAmount() {
+        await this.navigateToEditMedicalBill();
+        const value = Number((await this.billed.inputValue()).replace(/[^\d.]/g, ''));
+        await this.page.locator('app-medical-billing-crud').getByRole('button', { name: /Close|Cancel/ }).first().click();
+        await expect(this.saveMedicalBillingBtn).toBeHidden();
+        return value;
     }
 
     async deleteMedicalBill() {
