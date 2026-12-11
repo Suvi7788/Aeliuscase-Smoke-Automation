@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { uniqueParty, uniquePartyComment } = require("./utils/partySetup");
+const { ownPartyLifecycle } = require("./utils/partyLifecycle");
 const { PartiesSection } = require("../pages/case/PartiesSection");
 const partyData = require("../data/partyData.json");
 const caseData = require("../data/caseData.json");
@@ -61,44 +62,8 @@ test.describe('Party Lifecycle', () => {
         test(`${type} Party Lifecycle: create, view, update, delete`, async ({ page }) => {
             test.setTimeout(LIFECYCLE_TIMEOUT);
             const { partiesSection, partyForm, caseTabs } = await openParties(page);
-            const own = uniqueParty(type);
-            const updated = uniquePartyComment(`Updated ${type}`);
-            let party;
-
-            await test.step(`Create ${type} Party`, async () => {
-                track(type, own.comment);                 // tracked before saving: a failure after the save is cleaned up too
-                party = await partiesSection.createOwnParty(type, own);
-            });
-
-            await test.step(`View ${type} Party (persisted after reload)`, async () => {
-                await partiesSection.expectOwnPartyPersisted(type, own.comment, caseTabs,
-                    { id: party.id, partyTypeName: type, company: own.company, comments: own.comment });
-            });
-
-            await test.step(`Update ${type} Party`, async () => {
-                await partiesSection.openOwnParty(type, own.comment);
-                await partyForm.navigateToEditParty();
-                await partyForm.updatePartyForm(updated);
-                const saved = page.waitForResponse(r => r.request().method() === 'PUT' && /\/api\/CaseParties(\/\d+)?$/i.test(new URL(r.url()).pathname));
-                await partyForm.savePartyForm();
-                const response = await saved;
-                const sent = response.request().postDataJSON();
-                expect(sent.id, 'the update was not sent for the test-owned party').toBe(party.id);
-                const body = await response.json();
-                expect(response.ok() && body.succeeded, `party update failed: HTTP ${response.status()} ${JSON.stringify(body.errors)}`).toBeTruthy();
-                expect(body.data.comments).toBe(updated);
-                retrack(own.comment, updated);
-                await partiesSection.verifyPartyUpdate();
-                await partiesSection.closeSidePanel();
-                await partiesSection.expectOwnPartyPersisted(type, updated, caseTabs, { id: party.id, company: own.company, comments: updated });
-            });
-
-            await test.step(`Delete ${type} Party`, async () => {
-                const id = await partiesSection.deleteOwnParty(type, updated);
-                untrack(updated);
-                expect(id).toBe(party.id);
-                await partiesSection.expectOwnPartyGone(type, id, caseTabs);
-            });
+            // shared with the other case types (tests/utils/partyLifecycle.js)
+            await ownPartyLifecycle(page, { partiesSection, partyForm, caseTabs }, type, { track, retrack, untrack });
         });
     }
 

@@ -30,11 +30,11 @@ const caseDocFile = (testInfo, name) => {
 /** One uniquely named copy of the fixture; its name is also the test's search tag. */
 const uniqueCaseDocFile = (testInfo, label) => caseDocFile(testInfo, uniqueCaseDocTag(label));
 
-/** Opens the smoke case on its Docs tab. */
-const openCaseDocs = async (page) => {
+/** Opens the smoke case (or the given case) on its Docs tab. */
+const openCaseDocs = async (page, caseNo = caseData.caseNo) => {
     const menu = new Menu(page);
     const caseTabs = new CaseTabs(page);
-    await menu.searchForCase(caseData.caseNo);
+    await menu.searchForCase(caseNo);
     await caseTabs.open('documents');
     const docs = new CaseDocsSection(page);
     await docs.waitForList();
@@ -45,7 +45,7 @@ const openCaseDocs = async (page) => {
  * Tracks the file names of documents a test uploads or creates. cleanup() deletes any still on the case
  * (a test that failed part-way), matching only those exact names uploaded by the automation user.
  */
-const caseDocTracker = () => {
+const caseDocTracker = (caseNo = caseData.caseNo) => {
     const own = new Set();
     return {
         track: (name) => own.add(name),
@@ -54,13 +54,13 @@ const caseDocTracker = () => {
             if (!own.size) return;
             try {
                 await page.goto('/dashboard');
-                const { docs } = await openCaseDocs(page);
+                const { docs } = await openCaseDocs(page, caseNo);
                 for (const name of own) {
                     await docs.search(name);
                     for (const docId of await docs.ownDocIds(name)) await docs.deleteOwn(docId, name);
                 }
             } catch (e) {
-                console.warn(`Case document cleanup failed, check case ${caseData.caseNo} for: ${[...own].join(' | ')}\n${e.message}`);
+                console.warn(`Case document cleanup failed, check case ${caseNo} for: ${[...own].join(' | ')}\n${e.message}`);
             }
             own.clear();
         },

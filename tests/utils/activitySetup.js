@@ -11,11 +11,11 @@ const uniqueActivitySummary = (label) => {
     return `${activityData.summaryPrefix} - ${label} - ${stamp}`;
 };
 
-/** Opens the smoke case on its Activity tab and returns the page objects the activity specs use. */
-const openCaseActivity = async (page) => {
+/** Opens the smoke case (or the given case) on its Activity tab and returns the page objects the activity specs use. */
+const openCaseActivity = async (page, caseNo = caseData.caseNo) => {
     const menu = new Menu(page);
     const caseOverview = new CaseOverviewPage(page);
-    await menu.searchForCase(caseData.caseNo);
+    await menu.searchForCase(caseNo);
     const activitySection = new ActivitySection(page);
     await activitySection.openTab(caseOverview.caseTabs);
     return { activitySection, caseTabs: caseOverview.caseTabs };
@@ -25,7 +25,7 @@ const openCaseActivity = async (page) => {
  * Tracks the activities a test creates. cleanup() deletes any still present (a test that failed part-way)
  * and only ever looks for the tracked summaries.
  */
-const activityTracker = () => {
+const activityTracker = (caseNo = caseData.caseNo) => {
     const own = new Set();
     return {
         track: (summary) => own.add(summary),
@@ -34,12 +34,12 @@ const activityTracker = () => {
             if (!own.size) return;
             try {
                 await page.goto('/dashboard');
-                const { activitySection } = await openCaseActivity(page);
+                const { activitySection } = await openCaseActivity(page, caseNo);
                 for (const summary of own) {
                     if (await activitySection.row(summary).count()) await activitySection.deleteOwnActivity(summary);
                 }
             } catch (e) {
-                console.warn(`Activity cleanup failed, check case ${caseData.caseNo} for: ${[...own].join(' | ')}\n${e.message}`);
+                console.warn(`Activity cleanup failed, check case ${caseNo} for: ${[...own].join(' | ')}\n${e.message}`);
             }
             own.clear();
         },

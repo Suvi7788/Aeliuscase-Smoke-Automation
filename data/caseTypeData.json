@@ -1,0 +1,12 @@
+{
+    "plaintiffFirstNamePrefix": "Test Automation",
+    "plaintiffLastNamePrefix": "Case",
+    "representing": "Plaintiff",
+    "dateOfIncident": "12/01/2025",
+    "timeOfIncident": "10:00 AM",
+    "detailsTextPrefix": "Test Automation Case Details",
+    "coaType": "OTHER",
+    "coaExplainPrefix": "Test Automation COA",
+    "partyType": "Defense Attorney",
+    "partyOption": "Defendant"
+}

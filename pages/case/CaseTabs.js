@@ -18,7 +18,12 @@ class CaseTabs {
       textMessage: page.getByRole('tab', { name: 'Text Message' }),
       letters: page.getByRole('tab', { name: 'Letters' }),
       medIndex: page.getByRole('tab', {name:'Med Index'}),
-      legalForms: page.getByRole('tab', { name: 'Legal Forms' })
+      legalForms: page.getByRole('tab', { name: 'Legal Forms' }),
+      books: page.getByRole('tab', { name: 'Books' }),
+      // case-type tab (same position as WCAB's 'Injury'): Personal Injury / Civil / Employment Law
+      accident: page.getByRole('tab', { name: 'Accident' }),
+      civil: page.getByRole('tab', { name: 'Civil' }),
+      coa: page.getByRole('tab', { name: 'COA' }),
     };
 
     // Section validators
@@ -32,6 +37,12 @@ class CaseTabs {
       calendar: page.getByText('Calendar View', { exact: true }),
       // 'PD Ratings' button is only present when ratings exist ('Add PD Ratings' otherwise); use the panel heading
       settlement: page.getByText('Settlement Details', { exact: true }),
+      parties: page.locator('button[ptooltip="Add a new party"]'),
+      books: page.getByText('Financial Losses Summary', { exact: true }),
+      injury: page.getByText('Injury Details', { exact: true }),
+      accident: page.getByRole('tabpanel', { name: /Accident/ }).getByText(/^Accident Intake Information/),
+      civil: page.getByRole('tabpanel', { name: /Civil/ }).getByText('Civil Accident Information', { exact: true }),
+      coa: page.getByRole('tabpanel', { name: /COA/ }).getByText('Cause of Action', { exact: true }),
     };
 
     // Route indicators

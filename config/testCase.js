@@ -10,7 +10,13 @@ const ENV = process.env.ENV || 'qa';
 
 const caseAliases = {
     qa: {},
-    uat: { AE00147: 'AE00116' }, // UAT: "AE00116 - Automation vs DO NOT DELETE" (confirmed in UAT)
+    uat: {
+        AE00147: 'AE00116', // UAT: "AE00116 - Automation vs DO NOT DELETE" (confirmed in UAT)
+        // Dedicated automation cases of the other case types (created by the automation user, 2026-12-10)
+        'AUTOMATION-PI': 'PI002545594',         // "Test Automation PI DO NOT DELETE vs No Defendant" (case id 968)
+        'AUTOMATION-CIVIL': 'CV002545598',      // "Test Automation Civil DO NOT DELETE vs No Defendant" (case id 972)
+        'AUTOMATION-EMPLOYMENT': 'EL002545599', // "Test Automation Employment DO NOT DELETE vs No Defendant" (case id 973)
+    },
     reg: {},
 };
 
@@ -28,4 +34,13 @@ function caseOptionName(caseNo) {
     return new RegExp(`^${escapeRegExp(caseNo)} - `);
 }
 
-module.exports = { ENV, resolveCaseNo, caseOptionName };
+// A logical case number that MUST be provisioned for this environment (the dedicated case-type automation cases
+// exist only where they were created): fails clearly instead of searching for an unknown case number.
+function requireCaseNo(caseNo) {
+    if (!(caseAliases[ENV] && caseAliases[ENV][caseNo])) {
+        throw new Error(`No dedicated automation case '${caseNo}' is configured for ENV=${ENV} (config/testCase.js)`);
+    }
+    return caseAliases[ENV][caseNo];
+}
+
+module.exports = { ENV, resolveCaseNo, requireCaseNo, caseOptionName };

@@ -38,7 +38,9 @@ class PartyForm {
      * parties, i.e. real business companies), the unique comment and, for a Medical Provider, the unique doctor.
      * Clicking into the comment closes the suggestion list (Escape would close the whole panel).
      */
-    async fillOwnParty({ company, comment, doctor }) {
+    // partyOption: 'Party Options' (Plaintiff / Defendant) is required on Personal Injury, Civil and Employment Law
+    // cases (WCAB has no such field)
+    async fillOwnParty({ company, comment, doctor, partyOption }) {
         const form = this.page.getByRole('complementary').filter({ hasText: 'Add New Party' });
         await form.locator('[formcontrolname="company"] input').fill(company);
         await form.locator('textarea[formcontrolname="comments"]').click();
@@ -46,6 +48,12 @@ class PartyForm {
         if (doctor) {
             await expect(form.locator('input[formcontrolname="imrDoctor"]'), 'this party type has no Doctor field').toBeVisible({ timeout: 5000 });
             await form.locator('input[formcontrolname="imrDoctor"]').fill(doctor);
+        }
+        if (partyOption) {
+            const option = form.locator('p-dropdown[formcontrolname="partyOptionId"]');
+            await option.click();
+            await this.page.getByRole('option', { name: partyOption, exact: true }).click();
+            await expect(option).toContainText(partyOption);
         }
         await expect(form.locator('[formcontrolname="company"] input')).toHaveValue(company);
     }

@@ -12,8 +12,12 @@
  * @param {(id: number) => string} opts.deletePath path of the delete request for an id
  * @param {Object<string, (id: number) => string>} [opts.linked] records created together with it, by response field
  *        (e.g. { caseTaskId: id => `/api/CaseTask/${id}` } for a note saved with 'Add Task'); removed first
+ * @param {(response, body) => boolean} [opts.deleted] whether a delete response means success (default: body.succeeded;
+ *        the case delete answers HTTP 200 with an empty body)
+ * @param {object} [opts.deleteParams] query of the delete request (default deleteLinkedTime=false)
  */
-function ownRecordTracker({ kind, createApi, marker, deletePath, linked = {} }) {
+function ownRecordTracker({ kind, createApi, marker, deletePath, linked = {},
+    deleted = (response, body) => !!body.succeeded, deleteParams = { deleteLinkedTime: 'false' } }) {
     const owned = new Set();
     const linkedOwned = [];
     let auth = null, apiOrigin = null;
@@ -39,9 +43,9 @@ function ownRecordTracker({ kind, createApi, marker, deletePath, linked = {} }) 
             const remove = async (label, path) => {
                 try {
                     const response = await page.request.delete(`${apiOrigin}${path}`,
-                        { headers: { authorization: auth }, params: { deleteLinkedTime: 'false' } });
+                        { headers: { authorization: auth }, params: deleteParams });
                     const body = await response.json().catch(() => ({}));
-                    if (!body.succeeded) console.warn(`${label} cleanup failed: HTTP ${response.status()}`);
+                    if (!deleted(response, body)) console.warn(`${label} cleanup failed: HTTP ${response.status()}`);
                 } catch (e) { console.warn(`${label} cleanup failed: ${e.message.split('\n')[0]}`); }
             };
             for (const { label, path } of linkedOwned.splice(0)) await remove(label, path);

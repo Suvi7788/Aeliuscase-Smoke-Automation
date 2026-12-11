@@ -2,8 +2,10 @@ const { expect } = require("@playwright/test");
 const { PartyForm } = require("../components/PartyForm");
 
 class PartiesSection {
-    constructor(page) {
+    // primaryParty: the party every case of the type has (WCAB: 'Applicant'; Personal Injury/Civil/Employment: 'Plaintiff')
+    constructor(page, { primaryParty = 'Applicant' } = {}) {
         this.page = page;
+        this.primaryParty = primaryParty;
         this.addPartyButton = page.locator('button[ptooltip="Add a new party"]');
         this.editPartyButton = page.getByText('Edit', { exact: true });
         this.partyForm = new PartyForm(page);
@@ -41,9 +43,9 @@ class PartiesSection {
             .filter({ has: this.page.locator('span.cursor-pointer', { hasText: new RegExp(`^\\s*${escaped}(\\s*\\([PS]\\))?\\s*$`) }) });
     }
 
-    // Parties tab content has loaded (every case has an Applicant)
+    // Parties tab content has loaded (every case has its primary party: an Applicant, or a Plaintiff)
     async waitForParties() {
-        await expect(this.page.locator('.p-panel-header', { hasText: 'Applicant' }).first()).toBeVisible();
+        await expect(this.page.locator('.p-panel-header', { hasText: this.primaryParty }).first()).toBeVisible();
     }
 
     // The party's view/edit panel (a sidebar inside the Parties tab; the bill sidebar is attached elsewhere)

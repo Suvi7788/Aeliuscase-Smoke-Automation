@@ -25,9 +25,11 @@ class CaseDocsSection {
         this.preview = new DocumentPreviewComponent(page);
     }
 
+    // The list has loaded: its rows, or 'Case Documents (0)' on a case without documents
     async waitForList() {
         await expect(this.addDocsBtn).toBeVisible();
-        await expect(this.docRows.first()).toBeVisible({ timeout: 30000 });
+        const empty = this.tabPanel.getByText(/^\s*Case Documents \(0\)\s*$/);
+        await expect(this.docRows.first().or(empty)).toBeVisible({ timeout: 30000 });
     }
 
     /** Narrows the list to documents whose name contains `text` (server-side search, POST /api/CaseDocs). */
