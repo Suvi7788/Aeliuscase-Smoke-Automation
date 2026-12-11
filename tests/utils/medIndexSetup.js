@@ -16,13 +16,15 @@ const uniqueRequestor = (label) => {
 /**
  * An exam needs a Medical Provider on the case. Each test adds its own provider party (unique comment and company),
  * then opens Med Index. Returns the page objects and the saved provider (its unique company selects it in the exam).
+ * Defaults: the WCAB automation case. Other case types pass their case, primary party ('Plaintiff') and the
+ * 'Party Options' value their new parties require.
  */
-const setupOwnProvider = async (page, label, own) => {
-    const parties = new PartiesSection(page);
-    await new Menu(page).searchForCase(caseData.caseNo);
+const setupOwnProvider = async (page, label, own, { caseNo = caseData.caseNo, primaryParty, partyOption } = {}) => {
+    const parties = new PartiesSection(page, { primaryParty });
+    await new Menu(page).searchForCase(caseNo);
     const caseTabs = new CaseTabs(page);
     await parties.openTab(caseTabs);
-    const values = uniqueParty(`MedIndex ${label}`);
+    const values = { ...uniqueParty(`MedIndex ${label}`), partyOption };
     own.trackParty(values.comment);
     const provider = await parties.createOwnParty(partyData.medicalProvider, values);
     await caseTabs.open('medIndex');
@@ -32,7 +34,7 @@ const setupOwnProvider = async (page, label, own) => {
 };
 
 /** Tracks own exams (by requestor) and provider parties (by comment); cleanup() removes whatever is left. */
-const medIndexTracker = () => {
+const medIndexTracker = ({ caseNo = caseData.caseNo, primaryParty } = {}) => {
     const exams = new Set();
     const parties = new Set();
     return {
@@ -43,7 +45,7 @@ const medIndexTracker = () => {
             if (!exams.size && !parties.size) return;
             try {
                 await page.goto('/dashboard');
-                await new Menu(page).searchForCase(caseData.caseNo);
+                await new Menu(page).searchForCase(caseNo);
                 const caseTabs = new CaseTabs(page);
                 if (exams.size) {
                     await caseTabs.open('medIndex');
@@ -51,11 +53,11 @@ const medIndexTracker = () => {
                     await medIndex.waitForTab();
                     for (const r of exams) if (await medIndex.row(r).count() === 1) await medIndex.deleteOwnExam(r);
                 }
-                const partiesSection = new PartiesSection(page);
+                const partiesSection = new PartiesSection(page, { primaryParty });
                 await partiesSection.openTab(caseTabs);
                 for (const c of parties) await partiesSection.deleteOwnParty(partyData.medicalProvider, c);
             } catch (e) {
-                console.warn(`Med Index cleanup failed, check case ${caseData.caseNo} for exams [${[...exams].join(' | ')}] and Medical Provider parties [${[...parties].join(' | ')}]\n${e.message}`);
+                console.warn(`Med Index cleanup failed, check case ${caseNo} for exams [${[...exams].join(' | ')}] and Medical Provider parties [${[...parties].join(' | ')}]\n${e.message}`);
             }
             exams.clear();
             parties.clear();

@@ -106,8 +106,10 @@ const negotiationCleanup = (description, ref) => async (page) => {
 /**
  * Tracks own settlements (by id) and parties (by type + comment); cleanup() removes whatever is left:
  * settlements first, then the parties' medical bills, then the parties.
+ * Defaults: the WCAB automation case and its injury's panel. Other case types pass their case and their settlement
+ * page object (createSection(page) -> e.g. CaseTypeSettlementSection; they add no parties for a settlement).
  */
-function settlementTracker() {
+function settlementTracker({ caseNo = settlementData.caseNo, createSection = (page) => new SettlementSection(page) } = {}) {
     const settlements = new Map();
     const parties = new Map();
     const extra = new Set();
@@ -127,26 +129,28 @@ function settlementTracker() {
             try {
                 await page.goto('/dashboard');
                 if (settlements.size) {
-                    const section = new SettlementSection(page);
-                    await section.open();
+                    const section = createSection(page);
+                    await section.open(caseNo);
                     for (const s of settlements.values()) {
                         if (section.settlements.some(x => x.id === s.id)) await section.deleteOwnSettlement(s);
                     }
                     await page.goto('/dashboard');
                 }
-                const partiesSection = await openParties(page);
-                const partyForm = new PartyForm(page);
-                for (const [comment, { type, hasBill }] of parties) {
-                    if (hasBill) {
-                        await partiesSection.openOwnParty(type, comment);
-                        if (await page.getByText('Medical Billing (0)').count() === 0) await partyForm.deleteMedicalBill();
-                        await partyForm.expectMedicalBillCount(0);
-                        await partiesSection.closeSidePanel();
+                if (parties.size) {
+                    const partiesSection = await openParties(page);
+                    const partyForm = new PartyForm(page);
+                    for (const [comment, { type, hasBill }] of parties) {
+                        if (hasBill) {
+                            await partiesSection.openOwnParty(type, comment);
+                            if (await page.getByText('Medical Billing (0)').count() === 0) await partyForm.deleteMedicalBill();
+                            await partyForm.expectMedicalBillCount(0);
+                            await partiesSection.closeSidePanel();
+                        }
+                        await partiesSection.deleteOwnParty(type, comment);
                     }
-                    await partiesSection.deleteOwnParty(type, comment);
                 }
             } catch (e) {
-                console.warn(`Settlement cleanup failed, check case ${settlementData.caseNo} for settlements [${[...settlements.keys()].join(', ')}] and parties [${[...parties.keys()].join(' | ')}]\n${e.message}`);
+                console.warn(`Settlement cleanup failed, check case ${caseNo} for settlements [${[...settlements.keys()].join(', ')}] and parties [${[...parties.keys()].join(' | ')}]\n${e.message}`);
             }
             settlements.clear();
             parties.clear();

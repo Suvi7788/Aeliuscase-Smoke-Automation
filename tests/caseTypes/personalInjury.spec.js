@@ -1,6 +1,7 @@
 const { test } = require('@playwright/test');
 const { caseTypeProfiles } = require('../../config/caseTypeProfiles');
 const { defineCaseTypeSmoke } = require('./caseTypeSmoke');
+const { defineCaseTypeFeatures } = require('./caseTypeFeatures');
 const { Menu } = require('../../pages/Menu');
 const { CaseTabs } = require('../../pages/case/CaseTabs');
 const { CaseTypeDetailsTab } = require('../../pages/case/CaseTypeDetailsTab');
@@ -10,6 +11,9 @@ const profile = caseTypeProfiles.pi;
 
 // Common case smoke (creation, dashboard, notes, tasks, events, activity, docs, parties) on the PI automation case
 defineCaseTypeSmoke(profile);
+
+// Defendant, Edit Case, Medical Provider, Med Index and Settlement (same screens on every non-WCAB case type)
+defineCaseTypeFeatures(profile);
 
 // Personal Injury only: the 'Accident' tab (Accident Intake form). Updates the dedicated automation case's own intake
 // with a unique accident description (Date/Time of Incident are filled first when the case has none yet).

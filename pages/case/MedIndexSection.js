@@ -39,8 +39,24 @@ class MedIndexSection {
         await expect(input).toHaveValue(formatDate(date));
     }
 
-    /** Creates an exam for the medical provider whose name contains `provider`, with a unique requestor. */
-    async createOwnExam(provider, requestor) {
+    /**
+     * Personal Injury / Civil / Employment Law exams also require Yes/No answers (Lien, Covered by Insurance, Received
+     * Bill, Received Records; select buttons, invalid until answered). WCAB exams have none.
+     */
+    async answerRequiredChoices(count, answer) {
+        const choices = this.page.locator('p-selectbutton').filter({ visible: true });
+        await expect(choices, 'required Yes/No questions on the exam form').toHaveCount(count);
+        for (let i = 0; i < count; i++) {
+            await choices.nth(i).locator('.p-button', { hasText: new RegExp(`^\\s*${answer}\\s*$`) }).click();
+        }
+        await expect(this.page.locator('p-selectbutton.ng-invalid').filter({ visible: true })).toHaveCount(0);
+    }
+
+    /**
+     * Creates an exam for the medical provider whose name contains `provider`, with a unique requestor.
+     * requiredChoices: { count, answer } of the case type's required Yes/No questions (none on WCAB).
+     */
+    async createOwnExam(provider, requestor, { requiredChoices } = {}) {
         await this.addMedIndexBtn.click();
         await expect(this.formToolbar('New Exam')).toBeVisible();
         await this.medicalDropdown.click();
@@ -51,6 +67,7 @@ class MedIndexSection {
         await this.typeDate(this.serveDateInput, serve);
         await this.requestorInput.fill(requestor);
         await expect(this.requestorInput, 'requestor accepted (letters only)').not.toHaveClass(/ng-invalid/);
+        if (requiredChoices) await this.answerRequiredChoices(requiredChoices.count, requiredChoices.answer);
         const saved = this.page.waitForResponse(r => r.request().method() === 'POST' && /\/api\/CaseMedindex\/AddCaseMedindex$/i.test(new URL(r.url()).pathname));
         await this.formToolbar('New Exam').getByRole('button', { name: 'Save' }).click();
         const response = await saved;

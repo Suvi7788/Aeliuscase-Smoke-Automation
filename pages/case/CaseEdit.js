@@ -11,13 +11,17 @@ class CaseEdit {
         this.form = page.locator('.p-sidebar').filter({ visible: true }).filter({ hasText: 'Case Details' });
         this.otherStaff = this.form.locator("[formcontrolname='caseOtherStaffName'] input");
         this.adjNumber = this.form.locator("input[formcontrolname='adjNumber']");
+        // Case Note: on every case type (WCAB, Personal Injury, Civil, Employment Law)
+        this.caseNote = this.form.locator("textarea[formcontrolname='note']");
         this.saveBtn = this.form.getByRole('button', { name: 'Save', exact: true });
         this.successMessage = page.locator('.p-toast-message').filter({ hasText: 'case updated' });
         this.caseRecord = null;
         page.on('response', async (response) => {
             if (response.request().method() !== 'GET' || !/\/api\/Case\/\d+$/.test(new URL(response.url()).pathname)) return;
             const body = await response.json().catch(() => null);
-            if (body && body.data) this.caseRecord = body.data;
+            // the record comes as a one-element list
+            const record = body && (Array.isArray(body.data) ? body.data[0] : body.data);
+            if (record) this.caseRecord = record;
         });
     }
 
@@ -41,9 +45,15 @@ class CaseEdit {
         await expect(this.otherStaff).toHaveValue('');
     }
 
+    async setCaseNote(text) {
+        await this.caseNote.fill(text);
+        await expect(this.caseNote).toHaveValue(text);
+    }
+
     // Saves (PUT /api/CaseFile) and returns the saved case; keeps the stored ADJ Number when the case has none
+    // (only WCAB cases have the ADJ Number field)
     async saveCaseEdit() {
-        if (!this.caseRecord.adjNumber && await this.adjNumber.inputValue()) await this.adjNumber.fill('');
+        if (!this.caseRecord.adjNumber && await this.adjNumber.count() && await this.adjNumber.inputValue()) await this.adjNumber.fill('');
         const [response] = await Promise.all([
             this.page.waitForResponse(r => r.request().method() === 'PUT' && /\/api\/CaseFile$/.test(new URL(r.url()).pathname)),
             this.saveBtn.click(),

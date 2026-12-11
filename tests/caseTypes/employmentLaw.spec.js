@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { caseTypeProfiles } = require('../../config/caseTypeProfiles');
 const { defineCaseTypeSmoke } = require('./caseTypeSmoke');
+const { defineCaseTypeFeatures } = require('./caseTypeFeatures');
 const { Menu } = require('../../pages/Menu');
 const { CaseTabs } = require('../../pages/case/CaseTabs');
 const { CaseTypeDetailsTab } = require('../../pages/case/CaseTypeDetailsTab');
@@ -10,6 +11,9 @@ const profile = caseTypeProfiles.employment;
 
 // Common case smoke (creation, dashboard, notes, tasks, events, activity, docs, parties) on the Employment automation case
 defineCaseTypeSmoke(profile);
+
+// Defendant, Edit Case, Medical Provider, Med Index and Settlement (same screens on every non-WCAB case type)
+defineCaseTypeFeatures(profile);
 
 // Employment Law only: the 'COA' tab (Cause of Action, read-only until Edit), on the dedicated automation case
 test.describe(`[${profile.tag}] Employment Law Cause of Action`, () => {

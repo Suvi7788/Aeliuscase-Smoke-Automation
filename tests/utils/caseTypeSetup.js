@@ -15,6 +15,26 @@ const uniqueDetailsText = (profile, label) => `${caseTypeData.detailsTextPrefix}
 
 const uniqueCoaExplain = (label) => `${caseTypeData.coaExplainPrefix} - ${label} - ${stamp()}`;
 
+// Defendant of a case created by the test: 'Test Automation' 'Defendant <tag> <stamp>' with a unique comment
+const uniqueDefendant = (profile) => {
+    const s = stamp();
+    return {
+        firstName: caseTypeData.defendantFirstName,
+        lastName: `${caseTypeData.defendantLastNamePrefix} ${profile.tag} ${s}`,
+        comment: `${caseTypeData.defendantCommentPrefix} - ${profile.tag} - ${s}`,
+    };
+};
+
+const uniqueCaseNote = (profile, label) => `${caseTypeData.caseNotePrefix} - ${profile.tag} - ${label} - ${stamp()}`;
+
+// Settlement values: legal fee 1 (description max 20 characters) and a unique comment
+const uniqueSettlement = (profile, label) => ({
+    description: caseTypeData.settlementFeeDescription,
+    gross: caseTypeData.settlementGross,
+    pct: caseTypeData.settlementFeePct,
+    comment: `${caseTypeData.settlementCommentPrefix} - ${profile.tag} - ${label} - ${stamp()}`,
+});
+
 /**
  * Removes, after each test, exactly the cases that test created: the ids of its own POST /api/CaseFile responses
  * (Next on the wizard's first step already saves the case, so a test failing later still leaves one). The app's
@@ -33,4 +53,4 @@ const dedicatedCaseNo = (profile) => {
     return profile.caseNo;
 };
 
-module.exports = { uniqueCaseParty, uniqueDetailsText, uniqueCoaExplain, caseTracker, dedicatedCaseNo };
+module.exports = { uniqueCaseParty, uniqueDetailsText, uniqueCoaExplain, uniqueDefendant, uniqueCaseNote, uniqueSettlement, caseTracker, dedicatedCaseNo };

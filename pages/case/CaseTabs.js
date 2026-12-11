@@ -7,6 +7,7 @@ class CaseTabs {
 
     // Tabs
     this.tabs = {
+      dashboard: page.getByRole('tab', { name: /^\W*Dashboard$/ }),   // name starts with an icon glyph
       calendar: page.getByRole('tab', { name: 'Calendar' }),
       tasks: page.getByRole('tab', { name: 'Tasks' }),
       notes: page.getByRole('tab', { name: 'Notes' }),

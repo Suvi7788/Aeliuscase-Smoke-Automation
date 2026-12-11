@@ -8,6 +8,20 @@
 // - wizardSteps: the steps of the New Case wizard after 'Case Details' (Next on Case Details already creates the case).
 // - specificTab: the CaseTabs key of the case-type tab (WCAB: 'injury'); detailsButton: the case header button.
 // - caseNo: logical number of the dedicated automation case (resolved per environment in config/testCase.js).
+// - emptyDefendantParty: a new case already holds an empty Defendant party record behind its empty Defendant card
+//   (Personal Injury); otherwise the card has no record until it is first saved (Civil, Employment Law).
+// - medIndexRequiredChoices: required Yes/No questions of a new Med Index exam (Personal Injury: Lien, Covered by
+//   Insurance, Received Bill, Received Records; Civil and Employment Law: none, as on WCAB).
+//
+// Case features verified in UAT on 2026-12-11, available on all three types with the same screens apart from the
+// two entries above (tests/caseTypes/caseTypeFeatures.js):
+// - Defendant: every new case has an empty 'Defendant (P)' dashboard card; saving its panel (PUT /api/CaseDefendent)
+//   fills in the case's one Defendant.
+// - Edit Case: the 'Case Details' sidebar (PUT /api/CaseFile); Case Note on every type, no ADJ Number field.
+// - Medical Provider: party form with Doctor; 'Party Options' required (as for every new party on these types).
+// - Med Index: same tab and exam form as WCAB (needs a Medical Provider party), plus medIndexRequiredChoices.
+// - Settlement: hover the detailsButton -> $ icon (one per case, not per injury) -> 'Settlement Details' (legal fees,
+//   comments; fee description max 20 characters); one settlement per case.
 
 const caseTypeProfiles = {
     pi: {
@@ -21,6 +35,8 @@ const caseTypeProfiles = {
         specificTab: 'accident',
         detailsButton: 'Accident Details',
         caseNo: 'AUTOMATION-PI',
+        emptyDefendantParty: true,
+        medIndexRequiredChoices: { count: 4, answer: 'No' },
     },
     civil: {
         key: 'civil',
@@ -33,6 +49,8 @@ const caseTypeProfiles = {
         specificTab: 'civil',
         detailsButton: 'Accident Info',
         caseNo: 'AUTOMATION-CIVIL',
+        emptyDefendantParty: false,
+        medIndexRequiredChoices: null,
     },
     employment: {
         key: 'employment',
@@ -45,6 +63,8 @@ const caseTypeProfiles = {
         specificTab: 'coa',
         detailsButton: 'COA Details',
         caseNo: 'AUTOMATION-EMPLOYMENT',
+        emptyDefendantParty: false,
+        medIndexRequiredChoices: null,
     },
 };
 
