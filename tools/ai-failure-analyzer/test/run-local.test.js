@@ -26,7 +26,7 @@ function project() {
 /** Runs `node run-local.js <args>` in dir, the way `npm run test:local -- <args>` does. */
 function runLocal(dir, args, extraEnv = {}) {
   const env = { ...process.env, NODE_PATH: REPO_NODE_MODULES, ...extraEnv };
-  for (const name of ['CI', 'AI_PROVIDER', 'TEST_LOCAL_RESULTS', 'TEST_LOCAL_OUT', 'FIXTURE_REPORT']) {
+  for (const name of ['CI', 'ENV', 'AI_PROVIDER', 'SKIP_FAILURE_ANALYSIS', 'TEST_LOCAL_RESULTS', 'TEST_LOCAL_OUT', 'TEST_USERNAME', 'TEST_PASSWORD', 'DEBUG', 'FIXTURE_REPORT', 'FIXTURE_GLOBAL_SETUP', 'FIXTURE_GLOBAL_TEARDOWN', 'FIXTURE_CONFIG_ERROR']) {
     if (!(name in extraEnv)) delete env[name];
   }
   const run = spawnSync(process.execPath, [RUNNER, ...args], { cwd: dir, env, encoding: 'utf8', timeout: 120000 });
@@ -98,18 +98,25 @@ test('an analyzer failure does not hide failed tests', () => {
   assert.match(out, /Failure analysis FAILED/);
 });
 
-test('a run that writes no results.xml is not analysed', () => {
+const reportOf = (dir) => fs.readFileSync(path.join(dir, 'ai-analysis', 'analysis.md'), 'utf8');
+
+test('a run that writes no results.xml gets an execution-only report', () => {
   const dir = project();
   const { code, out } = runLocal(dir, ['--grep', '@fixture-fail'], { FIXTURE_REPORT: 'none' });
   assert.equal(code, 1, out);
-  assert.match(out, /Failure analysis SKIPPED/);
-  assert.match(statusOf(dir).reason, /was not created by this run/);
-  assert.deepEqual(reportsExist(dir), [false, false]);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'execution-only');
+  assert.equal(analysis.execution.junit.status, 'missing');
+  assert.equal(analysis.execution.testsExecuted, null, 'without results.xml it is unknown whether tests ran');
+  assert.equal(analysis.failures.length, 0, 'no test is classified');
+  assert.equal(statusOf(dir).mode, 'execution-only');
+  assert.match(out, /JUnit report: results\.xml was not created by this run/);
 });
 
-test('an old results.xml left by an earlier run is not analysed, and its old reports are removed', () => {
+test('an old results.xml left by an earlier run is never analysed', () => {
   const dir = project();
   assert.equal(runLocal(dir, ['--grep', '@fixture-fail']).code, 1);
+  assert.equal(analysisOf(dir).totals.failures, 1);
   const results = path.join(dir, 'results.xml');
   const old = new Date(Date.now() - 3600 * 1000);
   fs.utimesSync(results, old, old);
@@ -117,18 +124,142 @@ test('an old results.xml left by an earlier run is not analysed, and its old rep
 
   const { code, out } = runLocal(dir, ['--grep', '@fixture-pass'], { FIXTURE_REPORT: 'none' });
   assert.equal(code, 0, out);
-  assert.match(out, /Failure analysis SKIPPED/);
-  assert.match(statusOf(dir).reason, /is from an earlier run/);
-  assert.deepEqual(reportsExist(dir), [false, false]);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'execution-only');
+  assert.equal(analysis.execution.junit.status, 'stale');
+  assert.equal(analysis.totals.failures, 0, "the earlier run's failure is not reported again");
+  assert.doesNotMatch(reportOf(dir), /shows the expected case status/);
   assert.equal(fs.readFileSync(results, 'utf8'), before, 'the old results file is left as it was');
 });
 
-test('an invalid results.xml is not analysed', () => {
+test('an invalid results.xml gets an execution-only report', () => {
   const dir = project();
   const { code, out } = runLocal(dir, ['--grep', '@fixture-pass'], { FIXTURE_REPORT: 'invalid' });
   assert.equal(code, 0, out);
-  assert.match(out, /Failure analysis SKIPPED/);
-  assert.match(statusOf(dir).reason, /not a readable JUnit report/);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'execution-only');
+  assert.equal(analysis.execution.junit.status, 'invalid');
+  assert.match(analysis.execution.junit.reason, /not a readable JUnit report/);
+  assert.equal(analysis.execution.category, 'PASSED');
+});
+
+const chromiumInstalled = (() => {
+  try {
+    const { chromium } = require(path.join(REPO_NODE_MODULES, '@playwright', 'test'));
+    return fs.existsSync(chromium.executablePath());
+  } catch {
+    return false;
+  }
+})();
+
+test('a global setup login timeout is reported as SETUP_FAILURE with file, line, error and steps', { skip: !chromiumInstalled && 'Chromium is not installed' }, () => {
+  const dir = project();
+  const args = ['--workers=10', '--headed', '--grep', 'TeamChat'];
+  const { code, out } = runLocal(dir, args, { FIXTURE_GLOBAL_SETUP: 'login-timeout', ENV: 'uat' });
+  assert.equal(code, 1, out);
+  const analysis = analysisOf(dir);
+  const e = analysis.execution;
+  assert.equal(analysis.mode, 'execution-only');
+  assert.equal(e.category, 'SETUP_FAILURE');
+  assert.equal(e.stage, 'global-setup');
+  assert.deepEqual([e.location.file, e.location.line], ['setup/global-setup.js', 29]);
+  assert.match(e.error, /^TimeoutError: page\.waitForURL: Timeout 1000ms exceeded/);
+  assert.equal(e.errorDetails.expectedUrl, '/dashboard/');
+  assert.equal(e.likelyLoginFailure, true);
+  assert.equal(e.junit.status, 'ok');
+  assert.equal(e.junit.tests, 0);
+  assert.equal(e.testsExecuted, false);
+  assert.equal(e.environment.envFile, '.env.uat');
+  assert.deepEqual(e.playwrightArgs, args);
+  assert.equal(analysis.failures.length, 0, 'no test category is invented');
+
+  const md = reportOf(dir);
+  for (const text of ['Playwright execution failed', '| Failure stage | Global setup |', '`setup/global-setup.js:29`', 'page.waitForURL', '| Tests executed | No: no test ran |', '### Recommended investigation', '## Test classification']) {
+    assert.ok(md.includes(text), `analysis.md should contain: ${text}`);
+  }
+  assert.doesNotMatch(md, /Application defect|Automation issue/);
+  assert.match(out, /Global setup failure during global setup\n\s+at setup\/global-setup\.js:29/);
+  assert.equal(statusOf(dir).execution.category, 'SETUP_FAILURE');
+});
+
+test('a global setup failure without a browser (missing credentials) is SETUP_FAILURE', () => {
+  const dir = project();
+  const { code, out } = runLocal(dir, [], { FIXTURE_GLOBAL_SETUP: 'missing-credentials' });
+  assert.equal(code, 1, out);
+  const e = analysisOf(dir).execution;
+  assert.equal(e.category, 'SETUP_FAILURE');
+  assert.equal(e.setupFailureKind, 'missing-configuration');
+  assert.deepEqual(e.errorDetails.missing, ['TEST_USERNAME', 'TEST_PASSWORD']);
+  assert.match(e.recommendedSteps[0], /\.env\.qa/);
+});
+
+test('credentials in a setup error are redacted from every report', () => {
+  const dir = project();
+  const fakeUser = 'fixture.login.user';
+  const fakePassword = 'Fixture-Passw0rd-not-real';
+  fs.writeFileSync(path.join(dir, '.env.qa'), `TEST_USERNAME=${fakeUser}\nTEST_PASSWORD=${fakePassword}\n`);
+  const { code, out } = runLocal(dir, [], { FIXTURE_GLOBAL_SETUP: 'leaks-credentials' });
+  assert.equal(code, 1);
+  assert.ok(out.includes(fakePassword), 'Playwright itself still prints its own output unchanged');
+  for (const file of ['analysis.json', 'analysis.md', 'last-run.json']) {
+    const text = fs.readFileSync(path.join(dir, 'ai-analysis', file), 'utf8');
+    assert.ok(!text.includes(fakePassword) && !text.includes(fakeUser), `${file} must not contain the credentials`);
+  }
+  assert.match(analysisOf(dir).execution.error, /\[REDACTED:KNOWN_SECRET\]/);
+  assert.equal(fs.readdirSync(path.join(dir, 'ai-analysis')).includes('.execution-input.json'), false);
+});
+
+test('a Playwright crash with no output and no results.xml is EXECUTION_CRASH, exit code kept', () => {
+  const dir = project();
+  const { code, out } = runLocal(dir, [], { FIXTURE_GLOBAL_SETUP: 'crash' });
+  assert.equal(code, 3, out);
+  const e = analysisOf(dir).execution;
+  assert.equal(e.category, 'EXECUTION_CRASH');
+  assert.equal(e.playwrightExitCode, 3);
+  assert.equal(e.junit.status, 'missing');
+});
+
+test('a --grep that matches nothing is NO_TESTS_RUN', () => {
+  const dir = project();
+  const { code, out } = runLocal(dir, ['--grep', 'TeamChat']);
+  assert.equal(code, 1, out);
+  const e = analysisOf(dir).execution;
+  assert.equal(e.category, 'NO_TESTS_RUN');
+  assert.equal(e.error, 'Error: No tests found');
+  assert.match(e.recommendedSteps.join(' '), /--list/);
+});
+
+test('a configuration that fails to load is CONFIGURATION_ERROR', () => {
+  const dir = project();
+  const { code, out } = runLocal(dir, [], { FIXTURE_CONFIG_ERROR: '1' });
+  assert.equal(code, 1, out);
+  const e = analysisOf(dir).execution;
+  assert.equal(e.category, 'CONFIGURATION_ERROR');
+  assert.equal(e.location.file, 'playwright.config.js');
+  assert.equal(e.junit.status, 'missing');
+});
+
+test('a global teardown failure after passing tests is reported with the test analysis', () => {
+  const dir = project();
+  const { code, out } = runLocal(dir, ['--grep', '@fixture-pass'], { FIXTURE_GLOBAL_TEARDOWN: 'fail' });
+  assert.equal(code, 1, out);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'tests');
+  assert.equal(analysis.execution.category, 'TEARDOWN_FAILURE');
+  assert.equal(analysis.execution.location.file, 'setup/global-teardown.js');
+  assert.equal(analysis.execution.testsExecuted, true);
+  assert.equal(analysis.run.passed, 1);
+  assert.match(reportOf(dir), /## Execution[\s\S]*Global teardown failure/);
+});
+
+test('a normal failing run carries a TESTS_FAILED execution section next to the test analysis', () => {
+  const dir = project();
+  assert.equal(runLocal(dir, ['--grep', '@fixture-fail']).code, 1);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'tests');
+  assert.equal(analysis.execution.category, 'TESTS_FAILED');
+  assert.equal(analysis.execution.stage, 'tests');
+  assert.equal(analysis.totals.failures, 1);
 });
 
 test('TEST_LOCAL_RESULTS and TEST_LOCAL_OUT choose other locations', () => {
@@ -143,7 +274,7 @@ test('checkResults: accepts a fresh JUnit file, rejects missing, unchanged, old,
   const file = path.join(dir, 'results.xml');
   const startedAt = Date.now();
 
-  assert.match(checkResults(file, { startedAt, before: null }).reason, /was not created/);
+  assert.equal(checkResults(file, { startedAt, before: null }).status, 'missing');
 
   fs.writeFileSync(file, fs.readFileSync(SYNTHETIC_RESULTS)); // a copy would keep the fixture's old timestamp
   const fresh = checkResults(file, { startedAt, before: null });

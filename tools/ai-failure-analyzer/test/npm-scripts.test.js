@@ -56,7 +56,7 @@ test.after(() => {
 /** npm run <script> -- <args>, the way it's typed in a terminal. */
 function npmRun(dir, script, args, extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
-  for (const name of ['CI', 'ENV', 'AI_PROVIDER', 'SKIP_FAILURE_ANALYSIS', 'TEST_LOCAL_RESULTS', 'TEST_LOCAL_OUT', 'FIXTURE_REPORT', 'NODE_PATH']) {
+  for (const name of ['CI', 'ENV', 'AI_PROVIDER', 'SKIP_FAILURE_ANALYSIS', 'TEST_LOCAL_RESULTS', 'TEST_LOCAL_OUT', 'TEST_USERNAME', 'TEST_PASSWORD', 'DEBUG', 'FIXTURE_REPORT', 'FIXTURE_GLOBAL_SETUP', 'FIXTURE_GLOBAL_TEARDOWN', 'FIXTURE_CONFIG_ERROR', 'NODE_PATH']) {
     if (!(name in extraEnv)) delete env[name];
   }
   const run = spawnSync(process.execPath, [npmCli(), 'run', script, '--', ...args], {
@@ -148,4 +148,18 @@ test('SKIP_FAILURE_ANALYSIS=1 runs Playwright only and keeps its exit code', () 
   assert.equal(analysisRuns(out), 0);
   assert.equal(fs.existsSync(path.join(dir, 'ai-analysis')), false);
   assert.equal(fs.existsSync(path.join(dir, 'results.xml')), true, 'Playwright still wrote its results');
+});
+
+test('npm run test:uat -- --workers=10 --headed --grep "TeamChat" with a failing global setup: SETUP_FAILURE report, exit 1', () => {
+  const dir = project();
+  const args = ['--workers=10', '--headed', '--grep', 'TeamChat'];
+  const { code, out } = npmRun(dir, 'test:uat', args, { FIXTURE_GLOBAL_SETUP: 'missing-credentials' });
+  assert.equal(code, 1, out);
+  const analysis = analysisOf(dir);
+  assert.equal(analysis.mode, 'execution-only');
+  assert.equal(analysis.execution.category, 'SETUP_FAILURE');
+  assert.equal(analysis.execution.environment.ENV, 'uat');
+  assert.deepEqual(analysis.execution.playwrightArgs, args);
+  assert.equal(analysis.execution.testsExecuted, false);
+  assert.match(out, /Global setup failure during global setup/);
 });

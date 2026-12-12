@@ -13,7 +13,8 @@ const { CATEGORIES: C, LABELS } = require('./categories');
 const { createProvider } = require('../providers');
 const { validateResult } = require('../providers/provider');
 
-const SCHEMA_VERSION = 1;
+// 2: adds `mode` ('tests' or 'execution-only') and `execution` (lib/execution.js) when run through run-local.js.
+const SCHEMA_VERSION = 2;
 
 /**
  * Refuses to hand a provider anything that redaction would still change. buildEvidence()
@@ -221,4 +222,35 @@ function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults,
   };
 }
 
-module.exports = { analyze, assertRedacted };
+/**
+ * Report for a run with no test results to classify (global setup failed, no tests matched, Playwright
+ * crashed, the JUnit report is missing or broken). It carries the execution diagnosis only: no provider
+ * is called and no test is given a category.
+ */
+function executionOnlyResult(execution) {
+  const counts = execution.testCounts;
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    generatedAt: new Date().toISOString(),
+    mode: 'execution-only',
+    notice: 'EXECUTION DIAGNOSIS: no test results to classify. The run-level diagnosis comes from local rules; no AI model was used.',
+    isMock: false,
+    provider: { name: 'none', kind: 'rules', model: 'execution-rules-v1', sendsDataExternally: false },
+    input: { resultsFile: 'results.xml', artifactsRoot: '.', ci: ciContext() },
+    execution,
+    run: counts
+      ? { tests: counts.total, failed: counts.failed, skipped: counts.skippedOrNotRun, passed: counts.passed, flaky: counts.flaky, durationSec: null }
+      : null,
+    totals: { failures: 0, groups: 0, analysedGroups: 0, byCategory: Object.fromEntries(Object.values(C).map((c) => [c, 0])) },
+    groups: [],
+    failures: [],
+    flaky: [],
+    limitations: [
+      'Execution-level diagnosis reads Playwright\'s console output, exit code and JUnit status with local rules. It does not see the application.',
+      'No test was classified: test-level categories are only given to tests that actually ran.',
+      'Error text is redacted (credentials from the environment and .env file, tokens, emails, phone numbers) and project paths are made relative.',
+    ],
+  };
+}
+
+module.exports = { analyze, assertRedacted, executionOnlyResult };

@@ -30,21 +30,38 @@ npm run test:local -- --grep "@smoke"               # same as npm test
 
 What `run-local.js` does:
 
-1. Runs `playwright test` with your arguments: the same Playwright, configuration, reporters and console output as `npx playwright test`.
-2. When Playwright ends, **whether the tests passed or failed**, it checks that this run wrote a new, readable `results.xml`.
-3. If so, it runs the analyzer and prints where the reports are.
+1. Runs `playwright test` with your arguments: the same Playwright, configuration, reporters and console output as `npx playwright test`. It also keeps a copy of that output in memory, because Playwright prints errors that happen outside tests (global setup, configuration) only to the console.
+2. When Playwright ends, **whether the tests passed or failed**, it diagnoses the run as a whole (`lib/execution.js`) and checks that this run wrote a new, readable `results.xml`.
+3. It runs the analyzer: tests that ran are classified one by one; if no test results can be used, the report describes the execution failure instead.
 4. It exits with **Playwright's exit code**, so a failed test run still fails, in the terminal, in VS Code and in any script.
 
-| Situation | What happens | Exit code |
+| Situation | Report (`ai-analysis/analysis.md`) | Exit code |
 |---|---|---|
-| Tests pass | Analysis runs (it reports 0 failures) | 0 |
-| Tests fail | Analysis runs | Playwright's (1) |
-| No new `results.xml` (Playwright couldn't start, config error, results file from an earlier run) | Analysis **skipped**; old reports removed so they can't be mistaken for this run | Playwright's |
-| `results.xml` is empty or not a JUnit report | Analysis **skipped**, old reports removed | Playwright's |
+| Tests pass | Test analysis (0 failures); execution `PASSED` | 0 |
+| Tests fail | Test analysis of each failure; execution `TESTS_FAILED` | Playwright's (1) |
+| Global setup fails, for example the login (`page.waitForURL` timeout, missing `.env` values) | **Execution-only** report: `SETUP_FAILURE`, stage, file and line, error, JUnit status, "no test ran", investigation steps | Playwright's (1) |
+| Global teardown fails after the tests | Test analysis plus `TEARDOWN_FAILURE` in the Execution section | Playwright's (1) |
+| `playwright.config.js` or a spec file can't be loaded | Execution-only: `CONFIGURATION_ERROR` or `TEST_LOADING_ERROR` with the location | Playwright's |
+| `--grep` or a file filter matches no test | Execution-only: `NO_TESTS_RUN` | Playwright's (1) |
+| Playwright stops without a readable error | Execution-only: `EXECUTION_CRASH` with the last lines of output | Playwright's |
+| No new `results.xml`, or an empty or broken one | Execution-only; the JUnit status says why. **A `results.xml` from an earlier run is never analysed** | Playwright's |
 | The analyzer itself fails | A **Failure analysis FAILED** banner; no reports for this run | Playwright's: analyzer errors never change it |
-| Ctrl+C | Playwright stops and writes its reports; the runner then tries to analyse what finished. Not covered by the automated tests: on Windows some terminals ask "Terminate batch job?" first, and answering Y also stops the analysis | Playwright's, if it gets that far |
+| Ctrl+C | `INTERRUPTED`; the runner tries to analyse what finished. Not covered by the automated tests: on Windows some terminals ask "Terminate batch job?" first, and answering Y also stops the analysis | Playwright's, if it gets that far |
 
-Each run also writes `ai-analysis/last-run.json`: Playwright's exit code and arguments, the `ENV`, the start and end times, and whether the analysis `completed`, was `skipped` (with the reason) or `failed`.
+### Execution-level failures
+
+Some failures happen before or outside any test. When global setup fails, Playwright runs no test, writes a `results.xml` with **zero** tests and no error in it, and exits with 1; the error appears only in the console. The report then says so plainly:
+
+- **Playwright execution failed**, category (for example `SETUP_FAILURE`) and failure stage (Global setup)
+- file and line (for example `tests/setup/global-setup.js:33`) and the error (`TimeoutError: page.waitForURL: Timeout 30000ms exceeded.`), with the URL pattern it waited for
+- whether the JUnit report was usable, and whether any test actually ran
+- recommended investigation steps (log in by hand, check `.env.<ENV>`, the site, the login page; `DEBUG=pw:api`)
+
+**No test is given a category** (automation issue, application defect, ...) when no test ran. Execution categories are separate from test categories: `PASSED`, `TESTS_FAILED`, `SETUP_FAILURE`, `TEARDOWN_FAILURE`, `CONFIGURATION_ERROR`, `TEST_LOADING_ERROR`, `NO_TESTS_RUN`, `EXECUTION_ERROR`, `INTERRUPTED`, `EXECUTION_CRASH`.
+
+What is stored: only the error block(s) Playwright printed outside tests (and for a crash, the last 40 lines), **redacted** (including `TEST_USERNAME` / `TEST_PASSWORD` read from `.env.<ENV>` purely to remove them) and with absolute paths made relative. The full console output is never written to disk.
+
+Each run also writes `ai-analysis/last-run.json`: Playwright's exit code and arguments, the `ENV`, the start and end times, the execution category and stage, and whether the analysis `completed` (mode `tests` or `execution-only`) or `failed`.
 
 ### Running Playwright without the analysis
 
@@ -127,6 +144,7 @@ results.xml -> parse -> artifacts -> rules -> groups -> evidence (redacted) -> p
 | `lib/redact.js` | Removes credentials, tokens, emails, phone numbers, SSNs, card numbers and the pipeline's own credential values |
 | `lib/guardrails.js` | Same rules for every provider: below 0.6 is UNKNOWN; close scores are UNKNOWN; an application defect needs 0.75 **and** direct evidence (an error shown by the app or an HTTP 500) |
 | `lib/analyze.js` | Orchestration; refuses to send evidence that redaction would still change |
+| `lib/execution.js` | Run-level diagnosis from Playwright's exit code, console output and JUnit status: global setup and teardown, configuration, test loading, no tests, crashes |
 | `lib/report.js` | JSON and Markdown |
 | `run-local.js` | Behind `npm test`, `test:qa`, `test:uat`, `test:reg` and `test:local`: Playwright, then the analysis; keeps Playwright's exit code |
 | `providers/` | `provider.js` (the interface), `mock.js`, `index.js` (choose with `--provider` or `AI_PROVIDER`) |

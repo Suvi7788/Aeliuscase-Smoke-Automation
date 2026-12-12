@@ -3,7 +3,8 @@
 
 const path = require('path');
 const { parseArgs } = require('util');
-const { analyze } = require('./lib/analyze');
+const fs = require('fs');
+const { analyze, executionOnlyResult } = require('./lib/analyze');
 const { writeReports } = require('./lib/report');
 const { LABELS, ORDER } = require('./lib/categories');
 
@@ -17,6 +18,8 @@ const HELP = `Usage: node tools/ai-failure-analyzer/cli.js [options]
   --source-root <dir>     repository root for code snippets (default: current folder)
   --test-dir <dir>        Playwright testDir, relative to source root (default: tests)
   --max-groups <n>        most failure groups sent to the provider (default: 25)
+  --execution <file>      execution diagnosis written by run-local.js, added to the report
+  --execution-only        no usable test results: report the execution diagnosis only
   --strict                exit 1 when the analysis itself fails (default: never fail)
   -h, --help
 `;
@@ -32,6 +35,8 @@ async function main() {
       'source-root': { type: 'string' },
       'test-dir': { type: 'string', default: 'tests' },
       'max-groups': { type: 'string', default: '25' },
+      execution: { type: 'string' },
+      'execution-only': { type: 'boolean', default: false },
       strict: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -42,7 +47,9 @@ async function main() {
   }
 
   try {
-    const result = await analyze({
+    const execution = values.execution ? JSON.parse(fs.readFileSync(values.execution, 'utf8')) : null;
+    if (values['execution-only'] && !execution) throw new Error('--execution-only needs --execution <file>');
+    const result = values['execution-only'] ? executionOnlyResult(execution) : await analyze({
       resultsFile: values.results,
       artifactsRoot: values.artifacts,
       sourceRoot: values['source-root'],
@@ -51,13 +58,18 @@ async function main() {
       providerOptions: values.overrides ? { overrides: path.resolve(values.overrides) } : {},
       maxGroups: Number(values['max-groups']),
     });
+    if (execution && !values['execution-only']) {
+      result.mode = 'tests';
+      result.execution = execution;
+    }
     const outDir = path.resolve(values.out);
     const artifactsRoot = path.resolve(values.artifacts || path.dirname(path.resolve(values.results)));
     const linkBase = path.relative(outDir, artifactsRoot).replace(/\\/g, '/') || '.';
     const { jsonPath, mdPath } = writeReports(result, outDir, { artifactsLinkBase: linkBase });
 
     console.log(result.notice);
-    console.log(`Analysed ${result.totals.failures} failure(s) in ${result.totals.groups} group(s) from ${result.run.tests} test(s).`);
+    if (result.mode === 'execution-only') console.log(`Execution: ${result.execution.label} (${result.execution.category}). No test-level classification: no test results to classify.`);
+    else console.log(`Analysed ${result.totals.failures} failure(s) in ${result.totals.groups} group(s) from ${result.run.tests} test(s).`);
     for (const c of ORDER) if (result.totals.byCategory[c]) console.log(`  ${LABELS[c]}: ${result.totals.byCategory[c]}`);
     console.log(`Reports: ${path.relative(process.cwd(), jsonPath)}, ${path.relative(process.cwd(), mdPath)}`);
     return 0;
