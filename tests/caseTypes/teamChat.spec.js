@@ -13,8 +13,8 @@ const { uniqueText, openDedicatedCase } = require('../utils/caseTypeSetup');
  * profile. Titles: '[<tag>] Team Chat - <scenario>'.
  *
  * NOTIFICATION SAFETY: tests that post or change anything run only where profile.teamChatWrite allows it AND the case
- * conversation's only participant is the automation user (checked before every action). On WCAB the case conversation
- * includes real firm users: only the read-only tests run there; the others are reported as skipped with the reason.
+ * conversation's participants are the approved ones (checked before every action): the automation user alone, or
+ * exactly profile.teamChatMembers (WCAB AE00116: UAT test accounts, approved by the project owner).
  * Groups, direct messages, participants, roles, @mentions and case discussions (with the one approved test participant):
  * teamChatGroups.spec.js.
  *
@@ -26,7 +26,12 @@ const { uniqueText, openDedicatedCase } = require('../utils/caseTypeSetup');
 function defineTeamChat(profile) {
     const T = (title) => `[${profile.tag}] Team Chat - ${title} @smoke`;
     const text = (label) => uniqueText(data.messagePrefix, profile, label);
-    const blocked = `Blocked for notification safety: the ${profile.label} automation case conversation includes real firm users (profile.teamChatWrite=false)`;
+    const blocked = `Blocked for notification safety: writing to the ${profile.label} automation case conversation is not approved (profile.teamChatWrite=false)`;
+
+    // The participants are the approved ones: exactly profile.teamChatMembers, or else the automation user alone
+    const gate = (chat) => (profile.teamChatMembers
+        ? chat.expectApprovedMembers(profile.teamChatMembers)
+        : chat.expectOnlyParticipant(data.automationUser));
 
     const messages = ownRecordTracker({ kind: 'Team Chat message', createApi: /\/api\/Chat\/Conversations\/\d+\/messages$/, marker: data.messagePrefix,
         deletePath: (id) => `/api/Chat/Messages/${id}`, deleteParams: {} });
@@ -44,7 +49,7 @@ function defineTeamChat(profile) {
     // Opens the conversation for a write test: safety gate, settings snapshot, the test channel selected
     const openForWrite = async (page) => {
         const opened = await openTeamChat(page);
-        opened.chat.expectOnlyParticipant(data.automationUser);
+        gate(opened.chat);
         changed = { chat: opened.chat, snapshot: opened.chat.snapshot() };
         await opened.chat.selectChannel(data.channel);
         return opened;
@@ -52,7 +57,7 @@ function defineTeamChat(profile) {
 
     const reopen = async (chat, caseTabs, channel = data.channel) => {
         await chat.reopen(caseTabs);
-        chat.expectOnlyParticipant(data.automationUser);
+        gate(chat);
         await chat.selectChannel(channel);
     };
 
@@ -77,10 +82,8 @@ function defineTeamChat(profile) {
         test.describe('Conversation loading and navigation', () => {
             test(T('Open Case Conversation'), async ({ page }) => {
                 const { chat } = await openTeamChat(page);
-                if (!profile.teamChatWrite) {
-                    // the evidence for this case type's blocked write tests
-                    expect(chat.otherParticipants(data.automationUser).length, 'no other participants: the write tests could be enabled').toBeGreaterThan(0);
-                }
+                // the participants are the approved ones (what the write tests rely on)
+                if (profile.teamChatWrite) gate(chat);
             });
 
             test(T('Conversation Details'), async ({ page }) => {
@@ -299,7 +302,7 @@ function defineTeamChat(profile) {
                 await expect(chat.conversationItem()).toHaveCount(0);
                 await chat.filterList('Archived');
                 await expect(chat.conversationItem()).toBeVisible();
-                chat.expectOnlyParticipant(data.automationUser);
+                gate(chat);
                 await chat.listItemAction('Unarchive', { isArchived: false });
                 await expect(chat.conversationItem()).toHaveCount(0);
                 // restored: the case tab opens the conversation again

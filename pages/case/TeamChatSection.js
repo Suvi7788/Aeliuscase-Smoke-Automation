@@ -180,7 +180,9 @@ class TeamChatSection {
         await this.search.fill(text);
         const hit = this.root.locator('.search-hit').filter({ hasText: text });
         await expect(hit).toHaveCount(1);
-        await expect(hit).toContainText(this.conversation.caseNumber);
+        // a hit is labelled with its conversation's title (the case number when the conversation was created: on WCAB
+        // AE00116 it is still 'AE00116' while the case number is now AE00147)
+        await expect(hit).toContainText(this.conversation.title);
         await this.search.fill('');
     }
 
@@ -192,6 +194,14 @@ class TeamChatSection {
         const names = this.conversation.participants.map(p => p.userName);
         expect(names, `UNSAFE: the case conversation has other participants; nothing is posted (${names.join(', ')})`).toEqual([automationUser]);
         this.safeParticipants = [automationUser];
+    }
+
+    // Safety gate for a conversation with approved members: exactly these people, nobody else
+    expectApprovedMembers(names) {
+        expect(this.conversation, 'case conversation not loaded').toBeTruthy();
+        const present = this.conversation.participants.map(p => p.userName).sort();
+        expect(present, `UNSAFE: the case conversation's participants are not the approved ones; nothing is posted`).toEqual([...names].sort());
+        this.safeParticipants = [...names];
     }
 
     // Every participant (now and on every later action) must be one of these

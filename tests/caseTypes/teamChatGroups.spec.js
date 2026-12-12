@@ -20,7 +20,8 @@ const { uniqueText, openDedicatedCase } = require('../utils/caseTypeSetup');
  * - Every message checks who the server delivers it to (recipientUserIds) and, for a mention, who it notifies
  *   (notifiedUserIds): only the automation user and the test participant. The frontend shows chat notices in the app
  *   only (no browser push, no email call); whether the server sends anything else (e.g. email) was not verifiable here.
- * - Case discussions run only where profile.teamChatDiscussion allows (not WCAB: its case team includes real users).
+ * - Case discussions run only where profile.teamChatDiscussion allows; the discussion's participants are checked to be
+ *   exactly the automation user and the test participant (no case member is added by the app).
  *
  * TEST DATA AND CLEANUP (after every test, also when it fails; only conversations this test created, ownership checked
  * again): test messages are soft-deleted ('This message was deleted'); groups: the test participant is removed and the
@@ -291,7 +292,7 @@ test.describe('Team Chat groups and direct messages', () => {
                 // the case's own conversation is unchanged: still the one the case's Team Chat tab opens
                 const { body } = await chat.api('GET', `/api/Chat/Cases/${caseId}/conversation`);
                 expect(body.data.id).toBe(caseConversation.id);
-                expect(body.data.participants.map(p => p.userName)).toEqual([automation]);
+                expect(body.data.participants.map(p => p.userName).sort()).toEqual(caseConversation.participants.map(p => p.userName).sort());
 
                 // the name given to the discussion is what it is shown as
                 await expect(chat.groupNameField()).toHaveValue(title);
