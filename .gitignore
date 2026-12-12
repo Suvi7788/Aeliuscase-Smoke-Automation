@@ -11,3 +11,6 @@ node_modules/
 .env.reg
 .env.uat
 storageState.json
+# Local run output and per-environment logins / credentials (never commit)
+results.xml
+storageState.*.json
