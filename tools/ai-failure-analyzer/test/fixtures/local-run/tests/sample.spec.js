@@ -9,3 +9,8 @@ test('shows the expected case status @fixture-fail', () => {
   const shownStatus = 'Draft';
   expect(shownStatus, 'case status').toBe('Open');
 });
+
+test('reports the environment it ran in @fixture-env', () => {
+  // The npm script tests read this line back from results.xml to check which ENV Playwright received.
+  console.log(`FIXTURE_ENV=${process.env.ENV ?? '(unset)'}`);
+});

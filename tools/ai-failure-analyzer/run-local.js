@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 
-// npm run test:local [-- <playwright test arguments>]
+// Runs Playwright, then the failure analysis. Used by the npm test scripts:
+//   npm test | npm run test:qa | test:uat | test:reg | test:local  [-- <playwright test arguments>]
+// test:qa, test:uat and test:reg set ENV with cross-env first, exactly as before; this script passes ENV
+// and every other variable on to Playwright untouched.
 //
 // 1. Runs `playwright test` exactly as `npx playwright test` would, with every argument passed through
 //    and the console output unchanged.
@@ -11,8 +14,9 @@
 //    but doesn't fail a green run, and a successful analysis can't hide failed tests.
 //
 // Optional environment variables:
-//   TEST_LOCAL_RESULTS  results file Playwright writes      (default: results.xml in the current folder)
-//   TEST_LOCAL_OUT      report folder                       (default: ai-analysis in the current folder)
+//   SKIP_FAILURE_ANALYSIS=1  run Playwright only: no analysis, reports and last-run.json left as they are
+//   TEST_LOCAL_RESULTS       results file Playwright writes      (default: results.xml in the current folder)
+//   TEST_LOCAL_OUT           report folder                       (default: ai-analysis in the current folder)
 
 const fs = require('fs');
 const path = require('path');
@@ -34,6 +38,11 @@ function playwrightCli(cwd) {
     }
   }
   throw new Error('@playwright/test is not installed; run "npm ci" first');
+}
+
+function analysisDisabled(env) {
+  const value = String(env.SKIP_FAILURE_ANALYSIS || '').trim().toLowerCase();
+  return value !== '' && !['0', 'false', 'no'].includes(value);
 }
 
 function statOrNull(file) {
@@ -112,9 +121,14 @@ function main(argv = process.argv.slice(2), env = process.env) {
 
   const playwrightExitCode = exitCodeOf(run);
   if (run.error) console.error(`Could not start Playwright: ${run.error.message}`);
+  if (analysisDisabled(env)) {
+    console.log(`\nFailure analysis not run (SKIP_FAILURE_ANALYSIS is set). Playwright exit code: ${playwrightExitCode}`);
+    return playwrightExitCode;
+  }
   const status = {
     playwrightExitCode,
     playwrightArgs: argv,
+    env: env.ENV || 'qa (default)',
     startedAt: new Date(startedAt).toISOString(),
     finishedAt: new Date().toISOString(),
     resultsFile: path.relative(cwd, resultsFile) || resultsFile,
@@ -185,4 +199,4 @@ if (require.main === module) {
   process.exitCode = code;
 }
 
-module.exports = { checkResults, exitCodeOf, main };
+module.exports = { analysisDisabled, checkResults, exitCodeOf, main };

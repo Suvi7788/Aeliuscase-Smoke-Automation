@@ -2,28 +2,33 @@
 
 Reads Playwright's `results.xml`, collects each failure's evidence, and classifies every failure as an **automation issue**, **application defect**, **test data issue**, **environment issue** or **unknown**. It writes `ai-analysis/analysis.json` and `ai-analysis/analysis.md`.
 
-It doesn't touch the Playwright tests or their configuration, and it never fails a build unless you pass `--strict`. Locally, `npm run test:local` runs the tests and then the analysis in one step.
+It doesn't touch the Playwright tests or their configuration, and it never fails a build unless you pass `--strict`. Locally, your usual `npm test` / `npm run test:qa` / `test:uat` / `test:reg` commands run the tests and then the analysis in one step.
 
 **Phase 1:** only the `mock` provider exists. Classifications come from local rules, and every report says **MOCK** at the top. No AI model is called and no data leaves the machine.
 
 ## Run tests with automatic analysis (local)
 
+Use the npm test commands as before. Every argument after `--` goes to Playwright unchanged:
+
 ```bash
-npm run test:local                                  # all tests, then the analysis
-npm run test:local -- --grep "@smoke"               # any `playwright test` arguments go after --
-npm run test:local -- tests/case/createCase.spec.js --headed
+npm run test:uat -- --workers=1 --headed --grep "TeamChat"
+npm run test:qa  -- --grep "@smoke"
+npm run test:reg -- tests/case/createCase.spec.js
+npm test                                            # ENV not set: playwright.config.js uses qa
+npm run test:local -- --grep "@smoke"               # same as npm test
 ```
 
-Pick the environment the same way as for `npx playwright test`, through `ENV` (default `qa`):
+| Script | Before | Now |
+|---|---|---|
+| `npm test` | `npx playwright test` | `node tools/ai-failure-analyzer/run-local.js` |
+| `npm run test:qa` | `cross-env ENV=qa npx playwright test` | `cross-env ENV=qa node tools/ai-failure-analyzer/run-local.js` |
+| `npm run test:uat` | `cross-env ENV=uat npx playwright test` | `cross-env ENV=uat node tools/ai-failure-analyzer/run-local.js` |
+| `npm run test:reg` | `cross-env ENV=reg npx playwright test` | `cross-env ENV=reg node tools/ai-failure-analyzer/run-local.js` |
+| `npm run test:local` | (added in Phase 2) | `node tools/ai-failure-analyzer/run-local.js` |
 
-```powershell
-$env:ENV = "uat"; npm run test:local -- --grep "@smoke"     # PowerShell
-```
-```bash
-npx cross-env ENV=uat npm run test:local -- --grep "@smoke"  # any shell
-```
+`ENV` is still set by `cross-env` exactly as before, and the runner passes it to Playwright unchanged. No script calls npm again, so nothing runs twice.
 
-What `test:local` does (`run-local.js`):
+What `run-local.js` does:
 
 1. Runs `playwright test` with your arguments: the same Playwright, configuration, reporters and console output as `npx playwright test`.
 2. When Playwright ends, **whether the tests passed or failed**, it checks that this run wrote a new, readable `results.xml`.
@@ -37,11 +42,25 @@ What `test:local` does (`run-local.js`):
 | No new `results.xml` (Playwright couldn't start, config error, results file from an earlier run) | Analysis **skipped**; old reports removed so they can't be mistaken for this run | Playwright's |
 | `results.xml` is empty or not a JUnit report | Analysis **skipped**, old reports removed | Playwright's |
 | The analyzer itself fails | A **Failure analysis FAILED** banner; no reports for this run | Playwright's: analyzer errors never change it |
-| Ctrl+C | Playwright stops and writes its reports; `test:local` then tries to analyse what finished. Not covered by the automated tests: on Windows some terminals ask "Terminate batch job?" first, and answering Y also stops the analysis | Playwright's, if it gets that far |
+| Ctrl+C | Playwright stops and writes its reports; the runner then tries to analyse what finished. Not covered by the automated tests: on Windows some terminals ask "Terminate batch job?" first, and answering Y also stops the analysis | Playwright's, if it gets that far |
 
-Each run also writes `ai-analysis/last-run.json`: Playwright's exit code and arguments, the start and end times, and whether the analysis `completed`, was `skipped` (with the reason) or `failed`.
+Each run also writes `ai-analysis/last-run.json`: Playwright's exit code and arguments, the `ENV`, the start and end times, and whether the analysis `completed`, was `skipped` (with the reason) or `failed`.
 
-`npm test`, `npm run test:qa`, `test:uat`, `test:reg` and `npx playwright test` are unchanged and don't run the analysis. The test runner in VS Code (Playwright Test for VS Code extension) also runs Playwright directly, so it doesn't start the analysis either: use `npm run test:local` in the VS Code terminal, or run `npm run analyze:failures` after a run in the extension.
+### Running Playwright without the analysis
+
+For troubleshooting, either of these runs Playwright alone:
+
+```powershell
+$env:SKIP_FAILURE_ANALYSIS = "1"; npm run test:uat -- --grep "@smoke"; Remove-Item Env:SKIP_FAILURE_ANALYSIS   # PowerShell
+npx cross-env ENV=uat npx playwright test --grep "@smoke"                                                     # the old command, unchanged
+```
+
+With `SKIP_FAILURE_ANALYSIS` set (any value except empty, `0`, `false` or `no`), the runner starts Playwright, returns its exit code, and leaves the previous reports and `last-run.json` as they were.
+
+### What doesn't start the analysis
+
+- `npx playwright test` typed directly, and the pipelines: Azure DevOps (`azure-pipelines.yml`) and the GitHub workflow call `npx playwright test`, not the npm scripts.
+- The Playwright Test for VS Code extension (test explorer, play buttons): it starts Playwright itself. Use the npm commands in the VS Code terminal, or run `npm run analyze:failures` after a run in the extension.
 
 Optional environment variables: `TEST_LOCAL_RESULTS` (results file, default `results.xml`) and `TEST_LOCAL_OUT` (report folder, default `ai-analysis`).
 
@@ -65,7 +84,7 @@ All in `ai-analysis/` at the repository root. The folder is git-ignored: reports
 |---|---|
 | `analysis.md` | Read this one: summary, failures grouped by likely cause, evidence, recommended action, links to screenshots, traces and the page snapshot |
 | `analysis.json` | The same, for scripts and later phases |
-| `last-run.json` | Written by `test:local` only: the outcome of the last run and its analysis |
+| `last-run.json` | Written by the npm test commands: the outcome of the last run and its analysis |
 
 Screenshots, videos and traces stay where Playwright puts them (`test-results/`, `playwright-report/`); the reports link to them.
 
@@ -109,7 +128,7 @@ results.xml -> parse -> artifacts -> rules -> groups -> evidence (redacted) -> p
 | `lib/guardrails.js` | Same rules for every provider: below 0.6 is UNKNOWN; close scores are UNKNOWN; an application defect needs 0.75 **and** direct evidence (an error shown by the app or an HTTP 500) |
 | `lib/analyze.js` | Orchestration; refuses to send evidence that redaction would still change |
 | `lib/report.js` | JSON and Markdown |
-| `run-local.js` | `npm run test:local`: Playwright, then the analysis; keeps Playwright's exit code |
+| `run-local.js` | Behind `npm test`, `test:qa`, `test:uat`, `test:reg` and `test:local`: Playwright, then the analysis; keeps Playwright's exit code |
 | `providers/` | `provider.js` (the interface), `mock.js`, `index.js` (choose with `--provider` or `AI_PROVIDER`) |
 
 ## Data sent to a provider
