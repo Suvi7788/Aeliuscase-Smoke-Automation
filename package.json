@@ -7,7 +7,9 @@
     "test": "npx playwright test",
     "test:qa": "cross-env ENV=qa npx playwright test",
     "test:uat": "cross-env ENV=uat npx playwright test",
-    "test:reg": "cross-env ENV=reg npx playwright test"
+    "test:reg": "cross-env ENV=reg npx playwright test",
+    "analyze:failures": "node tools/ai-failure-analyzer/cli.js --results results.xml --out ai-analysis",
+    "test:analyzer": "node --test \"tools/ai-failure-analyzer/test/*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -16,7 +18,8 @@
     "@faker-js/faker": "^10.1.0",
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.10.1",
-    "cross-env": "^10.1.0"
+    "cross-env": "^10.1.0",
+    "fast-xml-parser": "^5.12.1"
   },
   "dependencies": {
     "dotenv": "^17.2.3"
