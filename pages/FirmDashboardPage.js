@@ -1,42 +1,39 @@
+const { taskList, eventList } = require('./components/RecordList');
 const { EventForm } = require("./components/EventForm");
 const { expect } = require('@playwright/test');
 const { CaseCreationPage } = require("./CaseCreationPage");
 const { MessageForm } = require("./components/MessageForm");
 const { BasePage } = require('./BasePage');
 const endpoints = require('../config/endpoints');
+const routes = require('../config/routes');
 
 class FirmDashboardPage extends BasePage {
     constructor(page) {
         super(page)
         const addEventBtn = "//span[@ptooltip='Create New Event']";
-        const createCaseBtn = "//button[@ptooltip='Open a Case']";
-        const addMessageBtn = "//button[@ptooltip='Create New Message']";
-        const messageButton = "//tr[td[contains(., 'Normal') or contains(., 'High') or contains(., 'Low')]]//td[2]//button";
-        const messageOption = "//tbody/tr[4]/td[2]/div[1]/div[1]/button[1]/span[1]";
-        const viewMessageBtn = "//span[normalize-space()='View Message']";
-        const viewMessageTitle = "div[class='p-toolbar-group-start'] span[class='header-title']"
-        const editMessageBtn = "//span[normalize-space()='Edit Message']";
-        const deleteMessageBtn = "//button[@ptooltip='Delete Message']//span[@class='p-button-icon pi pi-trash']";
-        const deleteConfermationMsg = "//span[normalize-space()='Proceed']";
-        const msgPrintBtn = "//span[i[contains(@class,'pi-print')]]";
-        const eventPrintBtn = "//span[i[contains(@class,'pi-print')]]";
-        const taskPrintBtn = "//span[i[contains(@class,'pi-print')]]";
 
 
         this.page = page;
-        this.AddEventBtn = page.locator(addEventBtn);
-        this.createCaseBtn = page.locator(createCaseBtn);
-        this.AddMessageBtn = page.locator(addMessageBtn);
-        this.messageButton = this.page.locator(messageButton).first();
-        this.messageOption = this.page.locator(messageOption).first();
-        this.viewMessageBtn = this.page.locator(viewMessageBtn).first();
-        this.viewMessageTitle = this.page.locator(viewMessageTitle).first();
-        this.editMessageBtn = this.page.locator(editMessageBtn).first();
-        this.deleteMessageBtn = this.page.locator(deleteMessageBtn).first();
-        this.deleteConfermationMsg = this.page.locator(deleteConfermationMsg).first();
-        this.msgPrintBtn = this.page.locator(msgPrintBtn).first();
-        this.eventPrintBtn = this.page.locator(eventPrintBtn).first();
-        this.taskPrintBtn = this.page.locator(taskPrintBtn).first();
+        // Records are always located by their unique text (never the first row on the page)
+        this.taskList = taskList(page, { cards: true });
+        this.eventList = eventList(page, { cards: true });
+        // Redesigned dashboard: 'New Event' quick-action button
+        this.AddEventBtn = page.getByRole('button', { name: /New Event/ });
+        this.createCaseBtn = page.locator('[ptooltip="Create Case"]');
+        // Redesigned dashboard: the Messages tile was removed; new phone messages are created from the top-bar icon
+        this.newPhoneMessageIcon = page.locator('i[ptooltip="New Phone Message"]');
+        this.messagesTileTitle = page.getByText(/^\s*Messages \(\d+\)\s*$/);
+        // The mail tile doubles as the Messages tile: with its 'Email Inbox' switch off it shows 'Messages (n)' (the
+        // upcoming phone messages, with 'Create New Message' / 'Delete Message'). Header bar = title + switch.
+        this.mailTileHeader = page.locator('div')
+            .filter({ has: page.getByText(/Recent Emails \/ Inbox|Internal Inbox|^\s*Messages \(\d+\)/) })
+            .filter({ has: page.locator('.p-inputswitch') }).last();
+        this.emailInboxSwitch = this.mailTileHeader.getByRole('switch');
+        this.switchedToMessages = false;
+        // Redesigned dashboard: each tile has a "Print" dropdown (PrimeNG combobox) scoped to its tile header
+        this.taskPrintBtn = this.tilePrintDropdown('Upcoming Tasks (');
+        this.eventPrintBtn = this.tilePrintDropdown('Upcoming Events (');
+        this.printPeriodOption = page.getByRole('option', { name: 'This Week', exact: true });
 
 
 
@@ -45,27 +42,22 @@ class FirmDashboardPage extends BasePage {
         this.messageForm = new MessageForm(page);
 
         // tasks
-        const addTaskBtn = "//button[@ptooltip='Create New Task']";
-        this.AddTaskBtn = page.locator(addTaskBtn);
-        this.taskSubject = page.getByText('Test Automation Task - Subject').first();
+        // Redesigned dashboard: 'New Task' quick-action button (old 'Create New Task' tooltip button removed)
+        this.AddTaskBtn = page.getByRole('button', { name: /New Task/ });
         this.eventRow = page.locator('td').filter({ hasText: /Normal|High|Low/ }).first();
 
         //  event list verification selectors
         this.eventRow = page.locator('td').filter({ hasText: /Normal|High|Low/ }).first();
-        this.taskSectionTitle = page.getByText('Upcoming Tasks (');
+        // 'Upcoming Tasks (' also appears in the top menubar; use the tile's own link
+        this.taskSectionTitle = page.getByText('View all tasks', { exact: false });
         this.eventSectionTitle = page.getByText('Upcoming Events (');
         this.messageSectionTitle = page.getByText('Messages (');
         this.recentCasesTitle = page.locator('app-cases-dashboard').getByText('Recent Cases');
-        this.taskDeleteBtn = page.locator("//button[@ptooltip='Delete Task']").first();
-        this.deleteEventBtn = page.locator("//button[@ptooltip='Delete Event']").first();
         this.deleteConfirmationMsg = this.page.locator("//span[normalize-space()='Proceed']").first();
-        this.eventOptions = page.locator("//button[@ptooltip='Options']").first();
-        this.viewEventBtn = page.getByText('View Event', { exact: true }).first();
-        this.editEventBtn = page.getByText('Edit Event', { exact: true }).first();
-        this.eventSubject = page.getByText('Subject', { exact: true });
 
         // recent case tile
-        this.openCase = page.locator('tr[data-p-selectable-row="true"]').first();
+        // Recent Cases tile is now a list of "<caseNo> · <client> vs <party>" entries (no table rows)
+        this.openCase = page.locator('app-cases-dashboard').getByText(/^\s*\S+ · .+ vs /).first();
 
     }
 
@@ -77,7 +69,7 @@ class FirmDashboardPage extends BasePage {
         // await this.page.waitForSelector(this.AddEventBtn);
         await this.openEventForm();
         await this.eventForm.fillEventForm(caseNo, Subject, Assignee, Description, daysFromNow);
-        await this.eventForm.submitEventForm();
+        await this.eventForm.saveNewEvent();
         await this.verifyEventCreation();
     }
 
@@ -93,20 +85,83 @@ class FirmDashboardPage extends BasePage {
 
 
 
+    // Innermost container holding both the tile header and its Print dropdown
+    tilePrintDropdown(tileTitle) {
+        return this.page.locator('div')
+            .filter({ has: this.page.getByText(tileTitle) })
+            .filter({ has: this.page.getByRole('combobox', { name: 'Print' }) })
+            .last()
+            .getByRole('combobox', { name: 'Print' });
+    }
+
     async openCaseForm() {
         await this.createCaseBtn.click();
     }
 
-    //Open Message Form
+    // Top-bar "New Phone Message" icon -> New Message panel
     async openMessageForm() {
-        await this.AddMessageBtn.click();
+        await this.newPhoneMessageIcon.click();
+        await this.messageForm.expectOpen();
     }
 
-    //Create Firm Dashboard Message
-    async createFirmDashboardMessage(caseNo, user, Details) {
+    // Creates a test-owned message (automation case, addressed to the automation account)
+    async createOwnMessage(message, { withTask = false } = {}) {
         await this.openMessageForm();
-        await this.messageForm.fillMessageForm(caseNo, user, Details);
-        await this.messageForm.submitMessageForm();
+        await this.messageForm.fillMessage(message);
+        if (withTask) await this.messageForm.addTask();
+        return this.messageForm.saveNew();
+    }
+
+    // Switches the mail tile to its Messages view (waits for the upcoming phone messages to load).
+    // Call restoreEmailInboxView() afterwards: the switch is the user's dashboard setting.
+    async showMessagesTile() {
+        await expect(this.mailTileHeader).toBeVisible();
+        if (await this.emailInboxSwitch.isChecked()) {
+            const loaded = this.page.waitForResponse(r => /\/api\/PhoneCallMessage\/GetUpcomingPhoneCallMessagesDashboard/i.test(r.url()));
+            await this.mailTileHeader.locator('.p-inputswitch').click();
+            this.switchedToMessages = true;
+            const response = await loaded;
+            expect(response.ok(), `Messages tile list returned HTTP ${response.status()}`).toBeTruthy();
+        }
+        await expect(this.messagesTileTitle, 'Messages view of the dashboard mail tile').toBeVisible();
+    }
+
+    // Puts the 'Email Inbox' switch back on if this test turned it off (cleanup: a failure is reported, not thrown)
+    async restoreEmailInboxView() {
+        if (!this.switchedToMessages) return;
+        try {
+            if (!await this.emailInboxSwitch.isChecked()) await this.mailTileHeader.locator('.p-inputswitch').click();
+            await expect(this.emailInboxSwitch).toBeChecked();
+            this.switchedToMessages = false;
+        } catch (e) {
+            console.warn(`Could not switch the dashboard mail tile back to 'Email Inbox': ${e.message.split('\n')[0]}`);
+        }
+    }
+
+    // Innermost card of the Messages tile holding the own message (its unique subject) and its Delete Message button
+    messageTileRow(subject) {
+        return this.page.locator('div').filter({ hasText: subject })
+            .filter({ has: this.page.locator('[ptooltip="Delete Message"]') }).last();
+    }
+
+    // Deletes only the own message from the Messages tile: waits for its DELETE request and checks it is gone
+    async deleteOwnMessageFromTile(subject) {
+        const row = this.messageTileRow(subject);
+        await expect(row, 'own message is not listed in the Messages tile').toBeVisible();
+        await row.locator('[ptooltip="Delete Message"]').click();
+        const [response] = await Promise.all([
+            this.page.waitForResponse(r => r.request().method() === 'DELETE' && /\/api\/PhoneCallMessage\/\d+$/i.test(new URL(r.url()).pathname)),
+            this.page.getByRole('alertdialog').getByRole('button', { name: /Proceed|Yes/ }).click(),
+        ]);
+        expect(response.ok(), `Delete message API returned ${response.status()}`).toBeTruthy();
+        expect((await response.json()).succeeded, 'Delete message API did not succeed').toBe(true);
+        await expect(row).toHaveCount(0);
+    }
+
+    // The Messages tile's own Print control (in its header bar, like the Tasks / Events tiles)
+    async expectMessagesTilePrint() {
+        await expect(this.mailTileHeader.getByRole('combobox', { name: 'Print' }),
+            'Messages tile has no Print option (not in the redesigned dashboard tile)').toBeVisible();
     }
 
     //Verify Message and Task Creation
@@ -141,17 +196,6 @@ class FirmDashboardPage extends BasePage {
         console.log('✓ Message list loaded successfully in Message tile');
     }
 
-    async verifyViewMessage() {
-
-        await this.messageOption.click();
-        await this.viewMessageBtn.click();
-        await expect(this.viewMessageTitle).toBeVisible();
-    }
-
-    async openEditMessageForm() {
-        await this.messageOption.click();
-        await this.editMessageBtn.click();
-    }
     // Tasks
     async openTaskForm() {
         await this.AddTaskBtn.click();
@@ -159,17 +203,11 @@ class FirmDashboardPage extends BasePage {
 
     //Verify Print Button
     async verifyPrintButtonVisible() {
-        await expect(this.msgPrintBtn).toBeVisible();
-    }
-    //Message Print
-    async openMsgPrintviewPopup() {
-        await this.msgPrintBtn.click();
+        await expect(this.taskPrintBtn).toBeVisible();
+        await expect(this.eventPrintBtn).toBeVisible();
     }
 
 
-    async viewAddedTask() {
-        await this.taskSubject.click();
-    }
 
     async verifyRecordUpdate() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Record successfully updated' })).toBeVisible();
@@ -190,62 +228,30 @@ class FirmDashboardPage extends BasePage {
         await this.recentCasesTitle.click();
     }
 
-    async deleteMessage() {
-        if (!await this.deleteMessageBtn.isVisible({ timeout: 3000 })) {
-            throw new Error('Pre-condition failed: Test message not found');
-        }
-        await this.deleteMessageBtn.click();
-        await this.deleteConfermationMsg.click();
-    }
-
-    async verifyDeleteMessage() {
-        await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' })).toBeVisible();
-    }
 
     async openEventPrintviewPopup() {
         await this.eventPrintBtn.click();
+        await this.printPeriodOption.click();
     }
 
     async openTaskPrintviewPopup() {
         await this.taskPrintBtn.click();
+        await this.printPeriodOption.click();
     }
 
-    async deleteTask() {
-        await expect(this.taskDeleteBtn)
-            .toBeVisible();
-        await this.taskDeleteBtn.click();
-        await this.deleteConfermationMsg.click();
-    }
 
     async verifyDeleteTask() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' })).toBeVisible();
     }
 
-    async deleteEvent() {
-        await expect(this.deleteEventBtn)
-            .toBeVisible();
-        await this.deleteEventBtn.click();
-        await this.deleteConfirmationMsg.click();
-    }
 
     async verifyDeleteEvent() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully deleted' }).first()).toBeVisible();
     }
 
 
-    async viewEvent() {
-        await this.eventOptions.click();
-        await this.viewEventBtn.click();
-    }
 
-    async verifyEventView() {
-        await expect(this.eventSubject).toBeVisible();
-    }
 
-    async editEvent() {
-        await this.eventOptions.click();
-        await this.editEventBtn.click();
-    }
     async verifyEventUpdate() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Event updated successfully.' })).toBeVisible();
     }

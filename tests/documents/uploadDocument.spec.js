@@ -2,6 +2,7 @@ const { test } = require("@playwright/test");
 const { Menu } = require("../../pages/Menu");
 const { ListUnassignedPage } = require("../../pages/documents/ListUnassignedPage");
 const { DocumentUploadComponent } = require("../../pages/documents/components/documentUpload.component");
+const { LetterTemplatesPage } = require("../../pages/documents/LetterTemplatesPage");
 const routes = require("../../config/routes");
 const caseData = require("../../data/caseData.json");
 const { CaseTabs } = require("../../pages/case/CaseTabs");
@@ -33,15 +34,15 @@ test.describe('Upload Document', () => {
         await documentUpload.verifyUploadNavigation(routes.listBatchscan);
     })
 
+    // Uploads the fixture template, checks it is listed in the library, then removes this test's own upload
     test('Upload Letter Template @smoke', async ({ page }) => {
-        const documentUpload = new DocumentUploadComponent(page);
-        const menu = new Menu(page);
-        await menu.navigate("document", "letterTemplates");
-        await documentUpload.addLetterTemplate();
-        await documentUpload.uploadLetterTemplate('tests/fixtures/testLetterTemplate.docx');
-        await documentUpload.startUpload();
-        await documentUpload.confirmUpload();
-        await documentUpload.verifyUploadSuccessMessage();
+        const templates = new LetterTemplatesPage(page);
+        try {
+            const name = await templates.uploadOwnTemplate();
+            await templates.deleteOwnTemplate(name);
+        } finally {
+            await templates.cleanupOwnTemplate();   // no-op once the own template was deleted
+        }
     })
 
 })

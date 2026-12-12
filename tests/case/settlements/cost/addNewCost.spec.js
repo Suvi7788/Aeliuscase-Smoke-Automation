@@ -1,32 +1,34 @@
 const { test } = require("@playwright/test");
-const SettlementSection = require("../../../../pages/case/SettlementSection");
-const settlementData = require("../../../../data/settlementData.json");
-const { Menu } = require("../../../../pages/Menu");
-const CaseSummarySection = require("../../../../pages/case/CaseSummarySection");
 const CostSection = require("../../../../pages/case/CostSection");
+const settlementData = require("../../../../data/settlementData.json");
+const { uniqueSettlementText, settlementTracker } = require("../../../utils/settlementSetup");
 
+// Requests one general check (unique description) payable to the automation case's own applicant and
+// removes that request afterwards by the id its save returned; existing checks are never touched.
+test.use({ viewport: { width: 1920, height: 1080 } });
 
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
-test.describe('Add New Cost', () => {
-    test.setTimeout(60000);
-    test('Add New Cost', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseSummarySection = new CaseSummarySection(page);
-        const settlementSection = new SettlementSection(page);
-        const costSection = new CostSection(page);
-        await menu.searchForCase(settlementData.caseNo);
-        await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
-        await settlementSection.openCosts();
-        await costSection.requestGenaralCheck();
-        await costSection.neededDateInput();
-        await costSection.amountInput();
-        await costSection.save();
-        await costSection.verifySaveSuccessMsg();
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
 
-    })
-})
+test.describe('Add New Cost', () => {
+    test('Add New Cost', async ({ page }) => {
+        const costs = new CostSection(page);
+        await costs.open();
+        const description = uniqueSettlementText('Check Request', 'Add');
+        const ref = {};
+        const handle = own.onCleanup(async () => { if (ref.id) await costs.deleteOwnCheckRequest(ref.id, description); });
+        ref.id = (await costs.requestOwnGeneralCheck({ payableTo: settlementData.checkPayableTo, amount: settlementData.checkAmount, description })).id;
+        // Persistence: listed in the Cost panel after a reload
+        await costs.reopen();
+        await costs.expectOwnCheckRequest(ref.id, settlementData.checkAmount);
+        await costs.deleteOwnCheckRequest(ref.id, description);
+        own.done(handle);
+    });
+});

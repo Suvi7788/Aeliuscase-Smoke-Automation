@@ -30,12 +30,22 @@ class WcabCaseForm {
         await this.companyName.fill(companyName);
         await this.nextBtn.click();
         await this.DOI.fill('2025-12-01');
+        // the app opens the created case
         await this.submitBtn.click();
-
+        await expect(this.page).toHaveURL(/\/dashboard\/case-overview\/\d+/, { timeout: 30000 });
+        this.createdCaseId = Number(this.page.url().match(/case-overview\/(\d+)/)[1]);
+        return this.createdCaseId;
     }
 
     async verifyCaseCreation() {
         await expect(this.page.locator('div.p-toast-detail', { hasText: 'Successfully created the case' })).toBeVisible();
+    }
+
+    // Persistence: after a reload the created case still shows the (unique) applicant in its header
+    async verifyCreatedCase(firstName, lastName) {
+        await this.page.reload();
+        await expect(this.page).toHaveURL(new RegExp(`/case-overview/${this.createdCaseId}`));
+        await expect(this.page.getByText(new RegExp(`${firstName} ${lastName}\\s+vs`, 'i')).first()).toBeVisible();
     }
 }
 module.exports = { WcabCaseForm };

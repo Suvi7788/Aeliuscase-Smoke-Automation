@@ -22,12 +22,14 @@ test.describe('Verify Note List loads', () => {
         await caseDashboardSection.verifyTilesLoadsInCaseDashboard(eventData.caseId, endpoints.GetCaseNote);
     })
 
-    test('Verify Case settlement Note list loads @smoke', async ({ page }) => {
+    // fixme: CaseDashboardSection has no verifySettlementNoteList()/verifyNegotiationNoteList();
+    // the intended endpoint for settlement/negotiation notes is not yet defined.
+    test.fixme('Verify Case settlement Note list loads @smoke', async ({ page }) => {
         const caseDashboardSection = new CaseDashboardSection(page);
         await caseDashboardSection.verifySettlementNoteList(eventData.caseId, endpoints.GetCaseNote);
     })
 
-    test('Verify Case Negotiation Note list loads @smoke', async ({ page }) => {
+    test.fixme('Verify Case Negotiation Note list loads @smoke', async ({ page }) => {
         const caseDashboardSection = new CaseDashboardSection(page);
         await caseDashboardSection.verifyNegotiationNoteList(eventData.caseId, endpoints.GetCaseNote);
     })

@@ -1,36 +1,14 @@
 const { test } = require("@playwright/test");
 const { RolodexPage } = require("../../pages/rolodex/RolodexPage");
-const partyData = require("../../data/partyData.json");
-const { Menu } = require("../../pages/Menu");
-const {PartiesSection} = require("../../pages/case/PartiesSection");
-const {PartyForm} = require("../../pages/components/PartyForm");
+const rolodexData = require("../../data/rolodexData.json");
+
+// Views only the dedicated automation person (fixed automation name, created once when missing).
 
 test.describe('Edit Rolodex Company', () => {
-    const testCases = [
-        // { name: 'Medical Provider', type: partyData.medicalProvider },
-        // { name: 'Defense Attorney', type: partyData.defenseAttorney },
-        // { name: 'Insurance Carrier', type: partyData.insuranceCarrier },
-        { name: 'Attorney', type: partyData.attorney },
-
-
-    ];
-
-    test.beforeEach(async ({ page }) => {
-        await page.goto('/dashboard');
+    test('Edit Rolodex Person', async ({ page }) => {
+        const rolodex = new RolodexPage(page);
+        await rolodex.open();
+        const own = await rolodex.ensureOwnPerson(rolodexData.ownPersonFirstName, rolodexData.ownPersonLastName);
+        await rolodex.viewPerson(own, rolodexData.ownPersonFirstName, rolodexData.ownPersonLastName);
     });
-
-    for (const tc of testCases) {
-        test('Edit Rolodex Person', async ({ page }) => {
-            const rolodexPage = new RolodexPage(page);
-            const partiesSection = new PartiesSection(page);
-            const partyForm = new PartyForm(page);
-            const menu = new Menu(page);
-            await menu.openMenu('rolodex');
-            await rolodexPage.filterByTypeClick();
-            await rolodexPage.filterByTypeOptionSelectPersonClick();
-            await rolodexPage.option();
-            await rolodexPage.view();
-            await rolodexPage.viewVerifyPerson();
-        });
-    } 
 });

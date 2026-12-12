@@ -1,22 +1,33 @@
 const { test } = require("@playwright/test");
 const SettlementSection = require("../../../pages/case/SettlementSection");
 const settlementData = require("../../../data/settlementData.json");
-const { Menu } = require("../../../pages/Menu");
-const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
+const { setupOwnDefenseParty, settlementTracker } = require("../../utils/settlementSetup");
 
+// Each test adds its own Defense Attorney party (needed as Defense Negotiator) and its own settlement on the
+// automation case, identifies the settlement by the id it got when saved, and removes both afterwards.
+// The settlement panel is wider than 1280px (same layout issue as the Docs table).
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto("/dashboard");
+});
+
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
 });
 
 test.describe('View Settlements', () => {
     test('View Settlements @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        await menu.searchForCase(settlementData.caseNo);
-        const caseSummarySection = new CaseSummarySection(page);
-        await caseSummarySection.hoverOverInjuryDetails();
+        const party = await setupOwnDefenseParty(page, 'View', own);
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
-        await settlementSection.settlementView();
+        await settlementSection.openFromCase();
+        const settlement = await settlementSection.createOwnSettlement(party);
+        own.trackSettlement(settlement);
+        // Reopened panel shows the saved values (negotiators, type, amount)
+        await settlementSection.expectOwnSettlement(settlement, party, settlementData.amount);
+        await settlementSection.deleteOwnSettlement(settlement);
+        own.untrackSettlement(settlement);
     })
 })

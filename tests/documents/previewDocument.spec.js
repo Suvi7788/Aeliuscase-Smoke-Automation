@@ -1,30 +1,20 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../pages/Menu");
-const { ListUnassignedPage } = require("../../pages/documents/ListUnassignedPage");
+const { DocumentList } = require("../../pages/documents/DocumentList");
 const { DocumentPreviewComponent } = require("../../pages/documents/components/documentPreview.component");
-const caseData = require("../../data/caseData.json");
-const { CaseTabs } = require("../../pages/case/CaseTabs");
+
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+// Previews an automation-owned document (read-only) via its row's Options -> Preview Document
+// (rows no longer render a '.thumbnail-img' image, only a file-type icon)
 test.describe('Preview Documents', () => {
-    test('Preview Unassigned Document @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        await menu.navigate("document","listUnassigned");
-        const listUnassignedPage = new ListUnassignedPage(page);
-        await listUnassignedPage.openFirstDocument("document","listUnassigned");
-        const documentPreviewComponent = new DocumentPreviewComponent(page);
-        await documentPreviewComponent.expectLoaded(false);
-    });
-
-    test('Preview Batchscan Document @smoke', async({ page }) => {
-         const menu = new Menu(page);
-        await menu.navigate("document","listExtract");
-        const listUnassignedPage = new ListUnassignedPage(page);
-        await listUnassignedPage.openFirstDocument("document","listExtract");
-        const documentPreviewComponent = new DocumentPreviewComponent(page);
-        await documentPreviewComponent.expectLoaded(false);
-
-    })
+    for (const [name, kind] of [['Preview Unassigned Document @smoke', 'unassigned'], ['Preview Batchscan Document @smoke', 'extract']]) {
+        test(name, async ({ page }) => {
+            const list = new DocumentList(page, kind);
+            const docId = await list.ownDocument();
+            await list.rowMenu(docId, 'Preview Document');
+            await new DocumentPreviewComponent(page).expectLoaded(false);
+        });
+    }
 });

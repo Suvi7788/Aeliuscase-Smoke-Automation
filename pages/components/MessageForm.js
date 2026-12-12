@@ -1,155 +1,91 @@
-const messageData = require("../../data/messageData.json");
+const { expect } = require('@playwright/test');
+const messageData = require('../../data/messageData.json');
+const { resolveCaseNo, caseOptionName } = require('../../config/testCase');
+const { RecordPanel } = require('./RecordPanel');
 
-class MessageForm {
+/**
+ * New / Edit Phone Message panel (opened from the message list, the top-bar "New Phone Message" icon or a
+ * case's "Add Phone message" option).
+ * Recipient ("For") and task assignee are always the logged-in automation account (messageData.AssigneeValue),
+ * so no real user is notified.
+ */
+class MessageForm extends RecordPanel {
     constructor(page) {
-        this.page = page;
-        this.CaseNo = page.locator('p-autocomplete[formcontrolname="phoneCallMessageCases"] input');
-        this.CaseValue = page.locator('span:has-text("AE00147 - Automation vs DO NOT DELETE")');
-        this.ForField = page.locator('p-autocomplete[formcontrolname="phoneCallMessageAssignee"] input[role="combobox"]');
-        this.ForValue = page.getByRole('option', { name: messageData.AssigneeValue });
-        this.Details = page.locator('div.ql-editor');
-        this.SaveBtn = page.getByRole('button', { name: 'Save' });
-
-        // Add date-related selectors
-        this.WhenField = page.locator('input[placeholder="MM/DD/YYYY"]').first();
-        this.TimeField = page.locator('input[placeholder="HH:MM AA"]'); // Time input
-        this.DatePickerIcon = page.locator('span.pi-calendar'); // Calendar icon
-        this.FutureDateOption = page.locator('td:has-text("15")'); // Example: Select 15th of the month
-
-        // Add task assignee 
-        this.addTaskAssignee = page.locator('p-autocomplete[formcontrolname="caseTaskAssigneeId"] input[role="combobox"]');
-
-        this.ClickAssigneeValue = page.locator('span.p-column-title', { hasText: 'Raj Patel' });
-
-        this.addTaskAssigneeMessageList = page.locator('p-calendar[formcontrolname="taskDate"] input[role="combobox"]');
+        super(page, page.locator('p-autocomplete[formcontrolname="phoneCallMessageAssignee"]'));
+        this.caseInput = this.root.locator('p-autocomplete[formcontrolname="phoneCallMessageCases"] input');
+        this.subject = this.root.locator('input[formcontrolname="subject"]');
+        this.forField = this.root.locator('p-autocomplete[formcontrolname="phoneCallMessageAssignee"]');
+        this.taskDate = this.root.locator('p-calendar[formcontrolname="taskDate"] input');
+        this.taskAssignee = this.root.locator('p-autocomplete[formcontrolname="caseTaskAssigneeId"]');
+        this.details = this.root.locator('div.ql-editor').first();
     }
 
-    async fillMessageForm(caseNo, user, Details, dateOffset = 1) {
-        await this.CaseNo.click();
-        await this.CaseNo.fill(caseNo);
-        await this.CaseValue.click();
-        await this.ForField.click();
-        await this.ForField.fill(user);
-        await this.ForValue.click();
-        await this.Details.click();
-        await this.Details.fill(Details);
-
-        // Select a future date (so it appears in Message tile)
-        //await this.selectFutureDate(dateOffset);
-
+    // Suggestions are rendered in an overlay panel; selected values are also role=option (tokens), so a
+    // suggestion is located inside the overlay only
+    suggestion(name) {
+        return this.page.locator('.p-autocomplete-panel').getByRole('option', { name }).first();
     }
 
-    async editMessageDetails(newDetails) {
-        await this.Details.fill(newDetails);
+    // Picks the automation account in a user autocomplete and checks it is the only selected user
+    async pickAutomationUser(field, searchText) {
+        const input = field.locator('input[role="combobox"]');
+        await input.click();
+        await input.fill(searchText);
+        await this.suggestion(messageData.AssigneeValue).click();
+        await expect(field.locator('li.p-autocomplete-token')).toHaveText([messageData.AssigneeValue]);
     }
 
-    async selectFutureDate(daysFromNow = 1) {
-        // Click on the When field to open date picker
-        await this.WhenField.click();
-
-        // Wait for date picker to appear
-        await this.page.waitForTimeout(500);
-
-        // Calculate future date
-        const futureDate = this.getFutureDate(daysFromNow);
-
-        // Method 1: Direct input (if allowed)
-        await this.WhenField.fill(futureDate.formatted);
-
-        // OR Method 2: Use date picker navigation
-        // await this.selectDateFromPicker(futureDate);
-
-        // Set time (optional)
-        await this.TimeField.click();
-        await this.TimeField.fill('10:00 AM');
-
+    async selectCase(caseNo) {
+        const resolved = resolveCaseNo(caseNo);
+        await this.caseInput.click();
+        await this.caseInput.fill(resolved);
+        await this.suggestion(caseOptionName(resolved)).click();
     }
 
-
-    getFutureDate(daysFromNow) {
-        const today = new Date();
-        const futureDate = new Date(today);
-        futureDate.setDate(today.getDate() + daysFromNow);
-
-        return {
-            date: futureDate,
-            formatted: this.formatDate(futureDate),
-            day: futureDate.getDate(),
-            month: futureDate.getMonth() + 1, // 0-indexed
-            year: futureDate.getFullYear()
-        };
+    // Fills a new message for the automation case, addressed to the automation account
+    async fillMessage({ subject, details }, caseNo = messageData.caseNo) {
+        await this.expectOpen();
+        await this.selectCase(caseNo);
+        await this.subject.fill(subject);
+        await this.pickAutomationUser(this.forField, messageData.user);
+        await this.details.fill(details);
     }
 
-    formatDate(date) {
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const day = date.getDate().toString().padStart(2, '0');
-        const year = date.getFullYear();
-        return `${month}/${day}/${year}`;
+    // "Add Task": a task date makes the (required) Assignee field appear; the task goes to the automation account
+    async addTask(daysFromNow = 1) {
+        const due = new Date();
+        due.setDate(due.getDate() + daysFromNow);
+        const pad = (n) => String(n).padStart(2, '0');
+        await this.taskDate.click();
+        await this.taskDate.pressSequentially(`${pad(due.getMonth() + 1)}/${pad(due.getDate())}/${due.getFullYear()}`);
+        await this.taskDate.press('Tab');
+        await expect(this.taskAssignee).toBeVisible();
+        await this.pickAutomationUser(this.taskAssignee, messageData.AssigneeClick);
     }
 
-    async submitMessageForm() {
-        await this.SaveBtn.click();
-
+    async replaceDetails(currentDetails, newDetails) {
+        await this.expectOpen();
+        await expect(this.details).toHaveText(currentDetails);
+        await this.details.fill(newDetails);
     }
 
-    async updateMessageDetails(newDetails) {
-        // Focus on details field
-        await this.Details.click();
-
-        // Clear existing text
-        await this.page.keyboard.press('Control+A');
-        await this.page.keyboard.press('Delete');
-
-        // Enter new details
-        await this.editDetails.fill(newDetails);
+    // Save and verify the API call succeeded (a toast alone is not proof). Returns the response body.
+    async save(method, toast) {
+        const response = await this.saveAndVerify(
+            r => r.method() === method && /\/api\/PhoneCallMessage$/i.test(new URL(r.url()).pathname), 'Phone message');
+        const body = await response.json();
+        expect(body.succeeded, `Phone message ${method} failed: ${JSON.stringify(body.errors)}`).toBe(true);
+        await expect(this.page.locator('div.p-toast-detail', { hasText: toast })).toBeVisible();
+        return body;
     }
 
-    async fillAddTask() {
-        // Step 1: Click on "Add Task" button
-        await this.addTaskAssigneeMessageList.click();
-
-        // Step 2: Calculate tomorrow's date (today + 1 day)
-        const today = new Date();
-        const tomorrow = new Date(today);
-        tomorrow.setDate(today.getDate() + 1);
-        const tomorrowDay = tomorrow.getDate().toString();
-
-        // Step 3: Find and click on tomorrow's date in the calendar
-        // Try multiple strategies to find the date cell
-
-        // Strategy 1: Direct text match
-        try {
-            const dateCell = this.TomorrowDate.first();
-            await dateCell.click();
-        } catch (error) {
-            // Strategy 2: Search in all table cells
-            const allCells = await this.page.locator('td').all();
-            for (const cell of allCells) {
-                const cellText = await cell.textContent();
-                if (cellText.trim() === tomorrowDay) {
-                    await cell.click();
-                    break;
-                }
-            }
-        }
+    async saveNew() {
+        return this.save('POST', 'Record successfully created');
     }
 
-    async fillAssignee() {
-        await this.addTaskAssignee.click();
-        await this.addTaskAssignee.fill(messageData.AssigneeClick);
+    async saveUpdate() {
+        return this.save('PUT', 'Record successfully updated');
     }
-
-    async assigneeClick() {
-        await this.ClickAssigneeValue.click();
-    }
-
-    // Test 2: Save Message as Task (separate test)
-    async fillMessageAsTaskTest() {
-        // First create the message
-        await this.fillMessageForm(messageData.caseNo, messageData.user, messageData.Details);
-    }
-
-
-
 }
+
 module.exports = { MessageForm };

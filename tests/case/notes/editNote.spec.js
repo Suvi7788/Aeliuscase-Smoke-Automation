@@ -16,8 +16,17 @@ const NegotiationSection = require("../../../pages/case/NegotiationSection");
 
 
 
+const { uniqueNote, createOwnNote, noteTracker } = require("../../utils/noteSetup");
+
+const ownNotes = noteTracker();
+
 test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
     await page.goto('/dashboard');
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
 });
 
 test.describe('Edit Note', () => {
@@ -28,10 +37,14 @@ test.describe('Edit Note', () => {
         const noteForm = new NoteForm(page);
         await menu.searchForCase(caseData.caseNo);
         await caseTabs.open('notes');
-        await caseNoteListPage.navigateToEditNote();
-        await noteForm.editNote(noteData.updatedDescription);
-        await noteForm.submitNoteForm();
+        const noteText = await createOwnNote(page, () => caseNoteListPage.openNoteForm(), 'Edit Note List', caseNoteListPage.noteList);
+        const updatedText = uniqueNote('Edited Note List');
+        await caseNoteListPage.navigateToEditNote(noteText);
+        await noteForm.editNote(updatedText, noteText);
+        await noteForm.saveEditedNote();
         await caseNoteListPage.verifyEditNote();
+        await caseNoteListPage.noteList.expectListed(updatedText);
+        await caseNoteListPage.noteList.expectNotListed(noteText);
     });
 
     test('Edit Note from Note Tile ', async ({ page }) => {
@@ -39,10 +52,14 @@ test.describe('Edit Note', () => {
         const caseDashboardSection = new CaseDashboardSection(page);
         const noteForm = new NoteForm(page);
         await menu.searchForCase(caseData.caseNo);
-        await caseDashboardSection.navigateToEditNote();
-        await noteForm.editNote(noteData.updatedDescription);
-        await noteForm.submitNoteForm();
+        const noteText = await createOwnNote(page, () => caseDashboardSection.openNoteForm(), 'Edit Note Tile', caseDashboardSection.noteList);
+        const updatedText = uniqueNote('Edited Note Tile');
+        await caseDashboardSection.navigateToEditNote(noteText);
+        await noteForm.editNote(updatedText, noteText);
+        await noteForm.saveEditedNote();
         await caseDashboardSection.verifyEditNote();
+        await caseDashboardSection.noteList.expectListed(updatedText);
+        await caseDashboardSection.noteList.expectNotListed(noteText);
     });
     test('Update Settlement Note @smoke', async ({ page }) => {
         test.setTimeout(60000);
@@ -51,14 +68,17 @@ test.describe('Edit Note', () => {
         const caseSummarySection = new CaseSummarySection(page);
         await caseSummarySection.hoverOverInjuryDetails();
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openSettlementNotes();
         const noteForm = new NoteForm(page);
         const settlementNotesSection = new SettlementNotesSection(page);
-        await settlementNotesSection.clickOptions(); // need to change this locator form devloper
-        await settlementNotesSection.clickEdit();
-        await noteForm.editNote(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = await createOwnNote(page, () => settlementNotesSection.openAddNewSettlementNote(), 'Edit Settlement Note');
+        const updatedText = uniqueNote('Edited Settlement Note');
+        await settlementNotesSection.noteList.edit(noteText);
+        await noteForm.editNote(updatedText, noteText);
+        await noteForm.saveEditedNote();
+        await settlementNotesSection.noteList.expectListed(updatedText);
+        await settlementNotesSection.noteList.expectNotListed(noteText);
     })
     test('Edit Negotiation Note @smoke', async ({ page }) => {
         test.setTimeout(60000);
@@ -70,12 +90,15 @@ test.describe('Edit Note', () => {
         const noteForm = new NoteForm(page);
         await menu.searchForCase(settlementData.caseNo);
         await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openNegotiations();
-        await caseDashboardSection.navigateToEditNote();
-        await noteForm.editNote(noteData.updatedDescription);
-        await noteForm.submitNoteForm();
-        await caseDashboardSection.verifyEditNote();
+        const noteText = await createOwnNote(page, () => negotiationSection.openAddNewNegotiationNote(), 'Edit Negotiation Note');
+        const updatedText = uniqueNote('Edited Negotiation Note');
+        await negotiationSection.noteList.edit(noteText);
+        await noteForm.editNote(updatedText, noteText);
+        await noteForm.saveEditedNote();
+        await negotiationSection.noteList.expectListed(updatedText);
+        await negotiationSection.noteList.expectNotListed(noteText);
         
     })
 });

@@ -1,0 +1,23 @@
+{
+    "plaintiffFirstNamePrefix": "Test Automation",
+    "plaintiffLastNamePrefix": "Case",
+    "representing": "Plaintiff",
+    "dateOfIncident": "12/01/2025",
+    "timeOfIncident": "10:00 AM",
+    "detailsTextPrefix": "Test Automation Case Details",
+    "coaType": "OTHER",
+    "coaExplainPrefix": "Test Automation COA",
+    "partyType": "Defense Attorney",
+    "partyOption": "Defendant",
+    "medicalProviderType": "Medical Provider",
+    "medicalProviderOption": "Plaintiff",
+    "defendantFirstName": "Test Automation",
+    "defendantLastNamePrefix": "Defendant",
+    "defendantCommentPrefix": "Test Automation Defendant",
+    "caseNotePrefix": "Test Automation Case Note",
+    "settlementFeeDescription": "TA Legal Fee",
+    "settlementFeeDescriptionTooLong": "TA Legal Fee Too Long 21",
+    "settlementGross": 1000,
+    "settlementFeePct": 10,
+    "settlementCommentPrefix": "Test Automation Settlement"
+}

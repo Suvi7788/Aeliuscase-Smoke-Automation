@@ -15,8 +15,17 @@ const SettlementNotesSection = require("../../../pages/case/SettlementNotesSecti
 const SettlementSection = require("../../../pages/case/SettlementSection");
 const NegotiationSection = require("../../../pages/case/NegotiationSection");
 
+const { uniqueNote, createOwnNote, noteTracker } = require("../../utils/noteSetup");
+
+const ownNotes = noteTracker();
+
 test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
     await page.goto('/dashboard');
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
 });
 
 test.describe('Delete Note', () => {
@@ -27,16 +36,18 @@ test.describe('Delete Note', () => {
         const noteForm = new NoteForm(page);
         await menu.searchForCase(caseData.caseNo);
         await caseTabs.open('notes');
-        await caseNoteListPage.deleteNote();
-        await caseNoteListPage.verifyDeleteNote();
+        const noteText = await createOwnNote(page, () => caseNoteListPage.openNoteForm(), 'Delete Note List', caseNoteListPage.noteList);
+        await caseNoteListPage.deleteNote(noteText);
+        await caseNoteListPage.verifyDeleteNote(noteText);
     });
 
     test('Delete Note from Note Tile ', async ({ page }) => {
         const menu = new Menu(page);
         const caseDashboardSection = new CaseDashboardSection(page);
         await menu.searchForCase(caseData.caseNo);
-        await caseDashboardSection.deleteNote();
-        await caseDashboardSection.verifyDeleteNote();
+        const noteText = await createOwnNote(page, () => caseDashboardSection.openNoteForm(), 'Delete Note Tile', caseDashboardSection.noteList);
+        await caseDashboardSection.deleteNote(noteText);
+        await caseDashboardSection.verifyDeleteNote(noteText);
     });
     test.describe('Delete Settlement Note', () => {
     test('Delete Settlement Note @smoke', async ({ page }) => {
@@ -45,11 +56,11 @@ test.describe('Delete Note', () => {
         const caseSummarySection = new CaseSummarySection(page);
         await caseSummarySection.hoverOverInjuryDetails();
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openSettlementNotes();
         const settlementNotesSection = new SettlementNotesSection(page);
-        await settlementNotesSection.clickDelete();
-        await settlementNotesSection.clickDeleteConfirm();
+        const noteText = await createOwnNote(page, () => settlementNotesSection.openAddNewSettlementNote(), 'Delete Settlement Note');
+        await settlementNotesSection.noteList.delete(noteText);
         await settlementNotesSection.verifyDeleteSettlementNoteSuccessMessage();
     })
     test('Delete Negotiation Note @smoke', async ({ page }) => {
@@ -59,10 +70,11 @@ test.describe('Delete Note', () => {
         const negotiationSection = new NegotiationSection(page);
         await menu.searchForCase(settlementData.caseNo);
         await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openNegotiations();
+        const noteText = await createOwnNote(page, () => negotiationSection.openAddNewNegotiationNote(), 'Delete Negotiation Note');
+        await negotiationSection.noteList.delete(noteText);
         const caseDashboardSection = new CaseDashboardSection(page);
-        await caseDashboardSection.deleteNote();
         await caseDashboardSection.verifyNegotiationNoteDeleted();
     })
 

@@ -1,20 +1,29 @@
-const { test, expect } = require('@playwright/test');
-const { FirmDashboardPage } = require('../../pages/FirmDashboardPage');
-const routes = require('../../config/routes');
-const { MessageForm } = require('../../pages/components/MessageForm');
+const { test } = require('@playwright/test');
+const { FirmMessageListPage } = require('../../pages/FirmMessageListPage');
+const messageData = require('../../data/messageData.json');
+const { uniqueMessage, messageTracker } = require('../utils/messageSetup');
+
+const own = messageTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
 test.describe('Verify Edit Message', () => {
     test('Verify Edit Message @smoke', async ({ page }) => {
-        const firmDashboardPage = new FirmDashboardPage(page);
-        const messageForm = new MessageForm(page);
-        await firmDashboardPage.openEditMessageForm();
-        await messageForm.editMessageDetails('Updated Details');
-        await messageForm.submitMessageForm();
-        await expect(page.locator('div.p-toast-detail', { hasText: 'Record successfully updated' })).toBeVisible();
-        
+        const messageList = new FirmMessageListPage(page);
+        await messageList.open();
+        const message = own.add(uniqueMessage('Edit'));
+        await messageList.createOwnMessage(message);
+        await messageList.expectOwnMessage(message);
+        const updated = { ...message, details: `${message.details} ${messageData.updatedSuffix}` };
+        await messageList.editOwnMessage(message, updated.details);
+        // Persistence: the new details are shown after a reload
+        await messageList.expectOwnMessage(updated);
+        await messageList.deleteOwnMessage(message.subject);
     });
 });

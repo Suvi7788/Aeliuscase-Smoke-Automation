@@ -2,6 +2,8 @@
     "caseNo": "AE00147",
     "details": "Test Automation note",
     "Assignee": "automation",
-    "AssigneeValue": "automation user"
-
+    "AssigneeValue": "automation user",
+    "caseDocFixture": "tests/fixtures/test-document.pdf",
+    "caseDocInfo": { "type": "WCAB", "category": "Client", "subCategory": "Doctor" },
+    "saveAllDocType": "Letter Received"
 }

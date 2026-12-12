@@ -1,28 +1,16 @@
 const { test } = require("@playwright/test");
-const { Menu } = require("../../../pages/Menu");
-const {CaseDashboardSection} = require("../../../pages/case/CaseDashboardSection");
-const caseData = require("../../../data/caseData.json");
-const {CaseTabs} = require("../../../pages/case/CaseTabs");
-const {CaseOverviewPage} = require("../../../pages/CaseOverviewPage");
-const {LettersSection} = require("../../../pages/case/lettersSection");
+const letterData = require("../../../data/letterData.json");
+const { openCaseLetters } = require("../../utils/letterSetup");
 
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto("/dashboard");
 });
+
 
 test.describe('Compose Letter', () => {
     test('Compose Letter @smoke', async ({ page }) => {
-        
-        test.timeout = 60000;
-        const menu = new Menu(page);
-        const caseDashboardSection = new CaseDashboardSection(page);
-        const caseOverview = new CaseOverviewPage(page);
-        await menu.searchForCase(caseData.caseNo);
-        await caseOverview.caseTabs.open('letters');
-        const lettersSection = new LettersSection(page);
-        await lettersSection.clickOptions();
-        await lettersSection.downloadLetterTemplate();
-        await lettersSection.verifyDownloadLetterTemplate();
+        const { letters } = await openCaseLetters(page);
+        await letters.downloadTemplate(letterData.template);
     })
 })

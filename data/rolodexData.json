@@ -1,0 +1,10 @@
+{
+    "companyType": "Attorney",
+    "ownCompany": "Test Automation Rolodex Company",
+    "ownPersonFirstName": "Test Automation",
+    "ownPersonLastName": "Rolodex Person",
+    "newCompanyPrefix": "Test Automation Rolodex Company",
+    "newPersonFirstName": "Test Automation",
+    "newPersonLastNamePrefix": "Rolodex Person",
+    "editPrefix": "Test Automation edit"
+}

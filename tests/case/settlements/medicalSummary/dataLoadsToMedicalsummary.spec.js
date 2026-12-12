@@ -1,26 +1,27 @@
 const { test } = require("@playwright/test");
 const SettlementSection = require("../../../../pages/case/SettlementSection");
-const settlementData = require("../../../../data/settlementData.json");
-const { Menu } = require("../../../../pages/Menu");
-const CaseSummarySection = require("../../../../pages/case/CaseSummarySection");
-const NegotiationSection = require("../../../../pages/case/NegotiationSection");
+const { setupOwnMedicalBill, settlementTracker } = require("../../../utils/settlementSetup");
 
+// The Medical Summary lists the medical bills of the injury: the test adds its own Medical Provider party with one
+// bill, checks the summary, then removes the bill and the party.
+test.use({ viewport: { width: 1920, height: 1080 } });
+
+const own = settlementTracker();
 
 test.beforeEach(async ({ page }) => {
     await page.goto('/dashboard');
 });
 
+test.afterEach(async ({ page }) => {
+    await own.cleanup(page);
+});
+
 test.describe('Add New Negotiation', () => {
-    test.setTimeout(60000);
     test('Add New Negotiation @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        const caseSummarySection = new CaseSummarySection(page);
+        const bill = await setupOwnMedicalBill(page, 'Data', own);
         const settlementSection = new SettlementSection(page);
-        await menu.searchForCase(settlementData.caseNo);
-        await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
+        await settlementSection.openFromCase();
         await settlementSection.openMedicalSummary();
-        await settlementSection.verifyMedicalSummary();
-        
+        await settlementSection.expectMedicalSummaryRow(bill.company, bill.billed);
     })
 })

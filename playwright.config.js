@@ -17,10 +17,13 @@ export default defineConfig({
     ['html', { open: 'never' }],
   ],
   testDir: './tests',
-  fullyParallel: true,
+  // Serial on purpose: every spec works on the one shared automation case (its injury, settlement panel,
+  // Employer/Applicant, task and activity lists) and its tiles. Parallel workers collide on that state
+  // (two settlements on one injury, cross-restored Employer/Applicant values, concurrent task saves).
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
 
   timeout: 100000,
 

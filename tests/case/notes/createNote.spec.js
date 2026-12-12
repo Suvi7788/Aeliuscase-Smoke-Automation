@@ -14,7 +14,22 @@ const SettlementNotesSection = require("../../../pages/case/SettlementNotesSecti
 const settlementData = require("../../../data/settlementData.json");
 const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
 const NegotiationSection = require("../../../pages/case/NegotiationSection");
+const { noteTracker } = require("../../utils/noteSetup");
 
+// Every note a test saves here is removed afterwards (by the id its own save returned)
+const ownNotes = noteTracker();
+
+test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
+});
+
+
+// Clearly identifiable, unique note text per run/entry point (created on the automation case only)
+const uniqueNote = (entryPoint) => `${noteData.Description} [${entryPoint}] ${new Date().toISOString()}`;
 
 test.describe('Create Note', () => {
     test.beforeEach(async ({ page }) => {
@@ -27,9 +42,12 @@ test.describe('Create Note', () => {
         const menu = new Menu(page);
         await menu.searchForCase(noteData.caseNo);
         await caseDashboardSection.openNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Case Dashboard');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Note From Case Note List @smoke', async ({ page }) => {
@@ -40,9 +58,12 @@ test.describe('Create Note', () => {
         await menu.searchForCase(noteData.caseNo);
         await caseOverview.caseTabs.open('notes');
         await caseNoteListPage.openNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Case Note List');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await caseNoteListPage.verifyRecordCreation();
+        // The Notes tab renders only part of its notes: find this one via the list's server-side search
+        await caseNoteListPage.noteList.expectListed(noteText);
     })
 
     test('Create Quick Note From Case Dashboard', async ({ page }) => {
@@ -51,9 +72,12 @@ test.describe('Create Note', () => {
         const menu = new Menu(page);
         await menu.searchForCase(noteData.caseNo);
         await caseDashboardSection.openQuickNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Quick Note');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Party Note From Case Dashboard', async ({ page }) => {
@@ -62,9 +86,12 @@ test.describe('Create Note', () => {
         const menu = new Menu(page);
         await menu.searchForCase(noteData.caseNo);
         await caseDashboardSection.openPartyNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Party Note Dashboard');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await caseDashboardSection.verifyRecordCreation();
+        // The Notes tile renders only part of its notes: find this one via the tile's server-side search
+        await caseDashboardSection.noteList.expectListed(noteText);
     })
 
     test('Create Note From Case List', async ({ page }) => {
@@ -72,9 +99,11 @@ test.describe('Create Note', () => {
         const casePage = new CasePage(page);
         const menu = new Menu(page);
         await menu.navigate("case", "recentCases");
-        await casePage.openCaseListOption(caseListOptions.composeNote);
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        // Target the automation case explicitly (previously used whichever case was listed first)
+        await casePage.openCaseListOptionFor(noteData.caseNo, caseListOptions.composeNote);
+        const noteText = uniqueNote('Case List');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await casePage.verifyRecordCreation();
     })
 
@@ -85,8 +114,9 @@ test.describe('Create Note', () => {
         const caseOverview = new CaseOverviewPage(page);
         await menu.searchForCase(noteData.caseNo);
         await partiesSection.openPartyNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Party Tab');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
         await partiesSection.verifyNoteCreation();
     })
 
@@ -98,8 +128,10 @@ test.describe('Create Note', () => {
         const caseOverview = new CaseOverviewPage(page);
         await caseOverview.caseTabs.open('activity');
         await caseActivitySection.openAddNoteForm();
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Case Activity');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
+        // Activity tab lists audit entries, not note bodies: rely on API status + panel closed + toast
         await caseActivitySection.verifyRecordCreation();
     })
 
@@ -109,13 +141,15 @@ test.describe('Create Note', () => {
         const caseSummarySection = new CaseSummarySection(page);
         await caseSummarySection.hoverOverInjuryDetails();
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openSettlementNotes();
         const settlementNotesSection = new SettlementNotesSection(page);
         await settlementNotesSection.openAddNewSettlementNote();
         const noteForm = new NoteForm(page);
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Settlement Note');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
+        await noteForm.verifyNoteListed(noteText);
     })
 
     test('Add Negotiation Note @smoke', async ({ page }) => {
@@ -125,12 +159,14 @@ test.describe('Create Note', () => {
         const negotiationSection = new NegotiationSection(page);
         await menu.searchForCase(settlementData.caseNo);
         await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
+        await settlementSection.openSettlementPanel();
         await settlementSection.openNegotiations();
         await negotiationSection.openAddNewNegotiationNote();
         const noteForm = new NoteForm(page);
-        await noteForm.fillNoteForm(noteData.Description);
-        await noteForm.submitNoteForm();
+        const noteText = uniqueNote('Negotiation Note');
+        await noteForm.fillNoteForm(noteText);
+        await noteForm.saveNewNote();
+        await noteForm.verifyNoteListed(noteText);
     })
 
 })

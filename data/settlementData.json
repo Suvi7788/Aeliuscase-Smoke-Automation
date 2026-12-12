@@ -1,7 +1,24 @@
 {
     "caseNo": "AE00147",
+    "injuryAdj": "ADJ5555555",
+    "negotiator": "automation user",
+    "type": "C & R",
+    "paymentStatus": "Unpaid",
     "amount": "1000",
+    "updatedAmount": "1250",
     "paymentAmount": "1",
     "comment": "Updated automation edit",
-    "recommendedFutureMedicalCareTxt": "Updated automation edit"
+    "recommendedFutureMedicalCareTxt": "Updated automation edit",
+    "medicalBill": "1000",
+    "deductionAmount": "10",
+    "updatedDeductionAmount": "11",
+    "pdRptType": "PTP",
+    "pdRating": "10",
+    "pdRecommendation": "Test Automation recommendation",
+    "negotiationType": "Offer",
+    "negotiationAmount": "500",
+    "searchNegotiationType": "Settlement",
+    "searchNegotiationTerm": "settl",
+    "checkPayableTo": "Automation (Applicant)",
+    "checkAmount": 1
 }

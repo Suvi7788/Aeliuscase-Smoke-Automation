@@ -19,8 +19,10 @@ test('Add New User', async ({ page }) => {
     await settingsPanal.openAdminToolsDropdown();  
     await settingsPanal.openAdminTool('Users');
     const usersPage = new UsersPage(page);
+    // Read-only: view the listed user and check the panel shows that same user
+    const userName = await usersPage.firstUserName();
     await usersPage.openOptions();
     await usersPage.openViewUser();
-    await usersPage.verifyViewUserVisible();
+    await usersPage.verifyViewUserVisible(userName);
 });
 

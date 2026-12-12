@@ -1,42 +1,42 @@
 const { test } = require("@playwright/test");
 const SettlementSection = require("../../../pages/case/SettlementSection");
-const settlementData = require("../../../data/settlementData.json");
-const { Menu } = require("../../../pages/Menu");
-const CaseSummarySection = require("../../../pages/case/CaseSummarySection");
-const noteData = require("../../../data/noteData.json");
 const SettlementNotesSection = require("../../../pages/case/SettlementNotesSection");
-const { NoteForm } = require("../../../pages/components/NoteForm");
+const NegotiationSection = require("../../../pages/case/NegotiationSection");
+const { createOwnNote, noteTracker } = require("../../utils/noteSetup");
+
+// Each test adds its own note to the list it prints (removed afterwards by the tracker), so the print
+// preview is never empty and can be checked for that note.
+const ownNotes = noteTracker();
 
 test.beforeEach(async ({ page }) => {
+    ownNotes.attach(page);
     await page.goto('/dashboard');
+});
+
+test.afterEach(async ({ page }) => {
+    await ownNotes.cleanup(page);
 });
 
 test.describe('Print Settlement Note List', () => {
     test('Print Settlement Note List @smoke', async ({ page }) => {
-        const menu = new Menu(page);
-        await menu.searchForCase(settlementData.caseNo);
-        const caseSummarySection = new CaseSummarySection(page);
-        await caseSummarySection.hoverOverInjuryDetails();
+        // Settlements panel of the automation case's injury (settlementData.injuryAdj)
         const settlementSection = new SettlementSection(page);
-        await settlementSection.openHasSettlement();
+        const settlementNotesSection = new SettlementNotesSection(page);
+        await settlementSection.open();
         await settlementSection.openSettlementNotes();
-        const settlementNotesSection = new SettlementNotesSection(page);
+        const noteText = await createOwnNote(page, () => settlementNotesSection.openAddNewSettlementNote(), 'Print Settlement Note', settlementNotesSection.noteList);
         await settlementNotesSection.printNoteList();
-        await settlementNotesSection.verifyPrintNoteList();
-    })
-    test('Print Negotiation Note List @smoke', async ({ page }) => {
-        test.setTimeout(60000);
-        const menu = new Menu(page);
-        const caseSummarySection = new CaseSummarySection(page);
-        const settlementSection = new SettlementSection(page);
-        const settlementNotesSection = new SettlementNotesSection(page);
-        await menu.searchForCase(settlementData.caseNo);
-        await caseSummarySection.hoverOverInjuryDetails();
-        await settlementSection.openNotHasSettlement();
-        await settlementSection.openNegotiations();
-        await settlementNotesSection.printNoteList();
-        await settlementNotesSection.verifyPrintNoteList();
-        
-    })
+        await settlementNotesSection.verifyPrintNoteList(noteText);
+    });
 
-})      
+    test('Print Negotiation Note List @smoke', async ({ page }) => {
+        const settlementSection = new SettlementSection(page);
+        const negotiationSection = new NegotiationSection(page);
+        const settlementNotesSection = new SettlementNotesSection(page);
+        await settlementSection.open();
+        await settlementSection.openNegotiations();
+        const noteText = await createOwnNote(page, () => negotiationSection.openAddNewNegotiationNote(), 'Print Negotiation Note', negotiationSection.noteList);
+        await settlementNotesSection.printNoteList();
+        await settlementNotesSection.verifyPrintNoteList(noteText);
+    });
+});

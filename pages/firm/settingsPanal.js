@@ -1,3 +1,5 @@
+const { expect } = require('@playwright/test');
+
 class SettingsPanal {
     constructor(page) {
         this.page = page;
@@ -20,15 +22,19 @@ class SettingsPanal {
         await this.settingsBtn.click();
     }
 
+    // The Admin / Tools section may already be expanded when the settings panel opens: clicking it then would
+    // collapse it, so it is only expanded (never toggled)
     async openAdminToolsDropdown(){
-        await this.adminToolsDropdownBtn.click();
+        await this.openAdminToolsPanel();
     }
 
     async openAdminToolsPanel() {
-        if (await this.adminToolsPanel.getAttribute('aria-expanded') === 'false') {
-      await this.adminToolsPanel.click();
+        await expect(this.adminToolsPanel).toBeVisible();
+        if (await this.adminToolsPanel.getAttribute('aria-expanded') !== 'true') {
+            await this.adminToolsPanel.click();
+        }
+        await expect(this.adminToolsPanel).toHaveAttribute('aria-expanded', 'true');
     }
-  }
 
   async goToFirmSettings() {
     await this.openAdminToolsPanel();
@@ -44,17 +50,26 @@ class SettingsPanal {
   async openEmployeeTasks() {
     await this.employeeTasks.click();
   }
+  // Employee Open Task Summary page loaded with its table (the title is covered by the wrapped top menu at
+  // 1280px, so it is asserted rather than clicked)
   async openEmployeeTasksVerify() {
-    await this.employeeTasksCount.click();
+    await expect(this.employeeTasksCount).toBeVisible();
+    await expect(this.page.getByRole('table').getByRole('row').nth(1)).toBeVisible();
   }
   async printEmployeeTasksCount() {
-    await this.printButton.isVisible();
+    await expect(this.printButton).toBeVisible();
   }
+  // Print opens the printout in a new window
   async printEmployeeTasksCountVerify() {
-    await this.printButton.click();
+    const [popup] = await Promise.all([
+      this.page.waitForEvent('popup'),
+      this.printButton.click(),
+    ]);
+    expect(popup, 'print window opened').toBeTruthy();
   }
+  // The settings panel does not block the page; the old click on the page title was intercepted by the top menu
   async closeAdminToolsDropdown(){
-    await this.employeeTasksCount.click();
+    await this.openEmployeeTasksVerify();
   }
 
 }

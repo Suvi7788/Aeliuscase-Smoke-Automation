@@ -1,6 +1,7 @@
 const { BasePage } = require('./BasePage');
 const endpoints = require('../config/endpoints');
 const routes = require('../config/routes');
+const { resolveCaseNo } = require('../config/testCase');
 const { expect } = require("@playwright/test");
 
 class CasePage extends BasePage {
@@ -24,6 +25,14 @@ class CasePage extends BasePage {
 
     async openCaseListOption(option) {
         await this.caseListOption.click();
+        await this.page.getByText(option, { exact: true }).click();
+    }
+
+    // Open the row Options menu of a specific case (each case = a header <tr> followed by a <tr> holding Options)
+    async openCaseListOptionFor(caseNo, option) {
+        const resolved = resolveCaseNo(caseNo);
+        const caseHeaderRow = this.page.getByRole('row').filter({ hasText: new RegExp(`${resolved}(?![-\\d])`) }).first();
+        await caseHeaderRow.locator('xpath=following-sibling::tr[1]').locator('button[ptooltip="Options"]').click();
         await this.page.getByText(option, { exact: true }).click();
     }
 

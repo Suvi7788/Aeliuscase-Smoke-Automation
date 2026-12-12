@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+// Manual utility: it overwrites auth/email-auth.json, so it must never run as part of a normal suite.
+// Run explicitly with SAVE_EMAIL_AUTH=1 when the email session needs to be refreshed.
+test.skip(!process.env.SAVE_EMAIL_AUTH, 'Manual utility — set SAVE_EMAIL_AUTH=1 to run');
+
 test('Save email login state (manual)', async ({ page, context }) => {
     // 1️⃣ AeliusCase login already happens (your existing login automation)
 

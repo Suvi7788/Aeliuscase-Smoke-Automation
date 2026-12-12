@@ -10,8 +10,15 @@ class ProfilePage {
         this.saveSuccessMessage = page.locator('div.p-toast-message-text');
     }
 
+    // The profile opened from the user menu is the logged-in user's own record: its name matches the top-bar greeting
     async verifyViewProfile(){
         await expect(this.viewProfile).toBeVisible();
+        const greeting = (await this.page.getByRole('link', { name: /^Hi\s/ }).innerText()).split('\n')[0].replace(/^Hi\s+/, '');
+        const firstName = this.page.locator('input[formcontrolname="firstName"]');
+        const lastName = this.page.locator('input[formcontrolname="lastName"]');
+        await expect(firstName).not.toHaveValue('');
+        const fullName = `${await firstName.inputValue()} ${await lastName.inputValue()}`;
+        expect(fullName.toLowerCase()).toBe(greeting.toLowerCase());
     }
 
     async editProfile(){
