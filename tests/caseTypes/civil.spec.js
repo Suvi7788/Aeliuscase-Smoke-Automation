@@ -15,6 +15,8 @@ defineCaseTypeSmoke(profile);
 // Defendant, Edit Case, Medical Provider, Med Index and Settlement (same screens on every non-WCAB case type)
 defineCaseTypeFeatures(profile);
 
+// Books and Team Chat: tests/caseTypes/books.spec.js and teamChat.spec.js (all four case types)
+
 // Civil only: the 'Civil' tab (Civil Accident Information, read-only until Edit). Updates the dedicated automation
 // case's own accident description with a unique text.
 test.describe(`[${profile.tag}] Civil Accident Information`, () => {

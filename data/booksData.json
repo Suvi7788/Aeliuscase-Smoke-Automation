@@ -1,0 +1,10 @@
+{
+    "memoPrefix": "Test Automation Books",
+    "category": "Court Call Fee",
+    "receiptAmount": "12.34",
+    "updatedReceiptAmount": "13.45",
+    "checkAmount": "7.77",
+    "deductionAmount": "21.50",
+    "costAmount": "8.25",
+    "checkRequestAmount": "3.21"
+}

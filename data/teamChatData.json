@@ -1,0 +1,25 @@
+{
+    "automationUser": "automation user",
+    "testParticipant": { "id": 6216, "name": "Suvi dison" },
+    "testParticipantNote": "UAT firm user approved by the project owner (2026-12-11) as the only person the group, direct message and case discussion tests may add or message",
+    "messagePrefix": "Test Automation Team Chat",
+    "channel": "General",
+    "channelKey": "general",
+    "otherChannel": "Discovery",
+    "reaction": "👍",
+    "specialCharacters": "café ñ ü 日本語 ✅ 😀 & \"quotes\" 'apostrophe' #1 $5 100% (a) [b] {c}",
+    "longMessageWords": "lorem ipsum dolor sit amet consectetur ",
+    "longMessageRepeat": 12,
+    "postPermission": { "default": { "label": "All members", "value": 1 }, "test": { "label": "Admins only", "value": 3 } },
+    "attachments": [
+        { "label": "PDF", "file": "tests/fixtures/test-document.pdf", "name": "test-document.pdf" },
+        { "label": "DOCX", "file": "tests/fixtures/test-chat-document.docx", "name": "test-chat-document.docx" },
+        { "label": "PNG", "file": "tests/fixtures/test-image.png", "name": "test-image.png" }
+    ],
+    "rejectedAttachments": [
+        { "name": "test-automation-script.exe", "content": "MZ", "notice": "test-automation-script.exe is blocked. Executable and script files cannot be shared." },
+        { "name": "test-automation-notes.xyz", "content": "x", "notice": "test-automation-notes.xyz is not an allowed type. Share PDFs, Word, images, video, audio, or ZIP files." },
+        { "name": "test-automation-empty.pdf", "content": "", "notice": "test-automation-empty.pdf is empty and cannot be uploaded." },
+        { "name": "test-automation-large.pdf", "sizeMB": 26, "notice": "test-automation-large.pdf is too large (26 MB). The maximum file size is 25 MB." }
+    ]
+}

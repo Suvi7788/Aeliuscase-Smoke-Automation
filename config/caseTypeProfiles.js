@@ -23,7 +23,27 @@
 // - Settlement: hover the detailsButton -> $ icon (one per case, not per injury) -> 'Settlement Details' (legal fees,
 //   comments; fee description max 20 characters); one settlement per case.
 
+//
+// Books and Team Chat (tests/caseTypes/books.spec.js, teamChat.spec.js) run on all four types, so WCAB has a profile
+// here too (used only by those specs; WCAB's other tests keep their own page objects and data):
+// - primaryParty: the case's own client party ('Applicant' on WCAB, 'Plaintiff' otherwise), e.g. a Books payee.
+// - teamChatWrite: whether Team Chat tests may post in or change the dedicated case's conversation. Only where the
+//   automation user is its ONLY participant (checked again before every action). WCAB AE00116's conversation includes
+//   real firm users, so on WCAB only the read-only Team Chat tests run.
+// - teamChatDiscussion: whether a new case discussion (a group linked to the case) with the approved test participant
+//   may be created on the dedicated case (teamChatGroups.spec.js). Off on WCAB: its case team includes real firm
+//   users, and whether a discussion on that case reaches them has not been verified.
+
 const caseTypeProfiles = {
+    wcab: {
+        key: 'wcab',
+        tag: 'WCAB',
+        label: 'WCAB',
+        caseNo: 'AE00147',
+        primaryParty: 'Applicant',
+        teamChatWrite: false,
+        teamChatDiscussion: false,
+    },
     pi: {
         key: 'pi',
         tag: 'PI',
@@ -35,6 +55,9 @@ const caseTypeProfiles = {
         specificTab: 'accident',
         detailsButton: 'Accident Details',
         caseNo: 'AUTOMATION-PI',
+        primaryParty: 'Plaintiff',
+        teamChatWrite: true,
+        teamChatDiscussion: true,
         emptyDefendantParty: true,
         medIndexRequiredChoices: { count: 4, answer: 'No' },
     },
@@ -49,6 +72,9 @@ const caseTypeProfiles = {
         specificTab: 'civil',
         detailsButton: 'Accident Info',
         caseNo: 'AUTOMATION-CIVIL',
+        primaryParty: 'Plaintiff',
+        teamChatWrite: true,
+        teamChatDiscussion: true,
         emptyDefendantParty: false,
         medIndexRequiredChoices: null,
     },
@@ -63,6 +89,9 @@ const caseTypeProfiles = {
         specificTab: 'coa',
         detailsButton: 'COA Details',
         caseNo: 'AUTOMATION-EMPLOYMENT',
+        primaryParty: 'Plaintiff',
+        teamChatWrite: true,
+        teamChatDiscussion: true,
         emptyDefendantParty: false,
         medIndexRequiredChoices: null,
     },
