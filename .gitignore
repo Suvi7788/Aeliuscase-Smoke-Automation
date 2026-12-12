@@ -17,3 +17,6 @@ storageState.*.json
 
 # AI failure analysis reports (generated)
 ai-analysis/
+
+# Saved login sessions (Playwright storage state) for other services
+auth/*.json
