@@ -1,6 +1,7 @@
 const caseTypeData = require('../../data/caseTypeData.json');
 const { ownRecordTracker } = require('./ownRecords');
 const { requireCaseNo } = require('../../config/testCase');
+const { Menu } = require('../../pages/Menu');
 
 const stamp = () => new Date().toISOString().replace(/[-:.TZ]/g, '');   // e.g. 20261210064327123
 
@@ -53,4 +54,14 @@ const dedicatedCaseNo = (profile) => {
     return profile.caseNo;
 };
 
-module.exports = { uniqueCaseParty, uniqueDetailsText, uniqueCoaExplain, uniqueDefendant, uniqueCaseNote, uniqueSettlement, caseTracker, dedicatedCaseNo };
+// Unique, clearly labelled text of a module's test record: '<prefix> - <tag> - <label> - <stamp>'
+const uniqueText = (prefix, profile, label) => `${prefix} - ${profile.tag} - ${label} - ${stamp()}`;
+
+/** Opens the profile's dedicated automation case from the dashboard search; returns its case id. */
+const openDedicatedCase = async (page, profile) => {
+    await page.goto('/dashboard');
+    await new Menu(page).searchForCase(dedicatedCaseNo(profile));
+    return Number((page.url().match(/case-overview\/(\d+)/) || [])[1]);
+};
+
+module.exports = { uniqueCaseParty, uniqueDetailsText, uniqueCoaExplain, uniqueDefendant, uniqueCaseNote, uniqueSettlement, caseTracker, dedicatedCaseNo, uniqueText, openDedicatedCase };

@@ -1,5 +1,6 @@
 trigger: none   # prevents running on every push
-  
+pr: none        # GitHub PRs would otherwise trigger this pipeline by default
+
 schedules:
 - cron: "30 22 * * *"   # 10:30 PM UTC = 4:00 AM Sri Lanka
   displayName: Daily 4AM Playwright Run
@@ -8,58 +9,80 @@ schedules:
       - main
   always: true
 
-pool:
-  vmImage: 'ubuntu-latest'
+jobs:
+- job: smoke
+  displayName: 'Playwright Smoke Tests'
+  # 0 = the longest run the organization allows (360 min with paid hosted parallel jobs, 60 on the free tier).
+  timeoutInMinutes: 0
+  pool:
+    # Pinned: ubuntu-latest is now Ubuntu 26.04, which Playwright 1.57 cannot install browsers on.
+    vmImage: 'ubuntu-24.04'
 
-steps:
-- task: NodeTool@0
-  inputs:
-    versionSpec: '18.x'
-  displayName: 'Install Node.js'
+  steps:
+  - task: UseNode@1
+    inputs:
+      version: '24.x'
+    displayName: 'Install Node.js'
 
-- script: |
-    echo "Checking TEST_USERNAME..."
-    if [ -z "$TEST_USERNAME" ]; then echo "USERNAME MISSING"; else echo "USERNAME OK"; fi
-    if [ -z "$TEST_PASSWORD" ]; then echo "PASSWORD MISSING"; else echo "PASSWORD OK"; fi
-  displayName: 'Debug Environment Variables'
+  # Secret variables are never exposed to scripts automatically, so they are mapped in explicitly.
+  - script: |
+      missing=0
+      for v in ENV BASE_URL TEST_USERNAME TEST_PASSWORD; do
+        val="${!v}"
+        if [ -z "$val" ] || [[ "$val" == '$('* ]]; then echo "##[error]$v is not set on the pipeline"; missing=1; else echo "$v OK"; fi
+      done
+      exit $missing
+    displayName: 'Check Pipeline Variables'
+    env:
+      ENV: $(ENV)
+      BASE_URL: $(BASE_URL)
+      TEST_USERNAME: $(TEST_USERNAME)
+      TEST_PASSWORD: $(TEST_PASSWORD)
 
-- script: |
-    npm ci
-  displayName: 'Install Dependencies'
+  - script: npm ci
+    displayName: 'Install Dependencies'
 
-- script: |
-    npx playwright install --with-deps
-  displayName: 'Install Playwright Browsers'
+  - script: npx playwright install --with-deps chromium
+    displayName: 'Install Playwright Browsers'
 
-- script: |
-    npx playwright test --grep "@smoke"
-  displayName: 'Run Playwright Tests'
-  env:
-    ENV: $(ENV)
-    BASE_URL: $(BASE_URL)
-    TEST_USERNAME: $(TEST_USERNAME)
-    TEST_PASSWORD: $(TEST_PASSWORD)
-- script: |
-    if [ -z "$TEST_USERNAME" ]; then echo "USERNAME MISSING"; else echo "USERNAME OK"; fi
-    if [ -z "$TEST_PASSWORD" ]; then echo "PASSWORD MISSING"; else echo "PASSWORD OK"; fi
-  displayName: 'Check Env Vars'
-  env:
-    TEST_USERNAME: $(TEST_USERNAME)
-    TEST_PASSWORD: $(TEST_PASSWORD)
+  - script: |
+      rm -rf results.xml playwright-report test-results
+      npx playwright test --grep "@smoke"
+    displayName: 'Run Playwright Tests'
+    env:
+      CI: 'true'
+      ENV: $(ENV)
+      BASE_URL: $(BASE_URL)
+      TEST_USERNAME: $(TEST_USERNAME)
+      TEST_PASSWORD: $(TEST_PASSWORD)
 
-- task: PublishTestResults@2
-  inputs:
-    testResultsFormat: 'JUnit'
-    testResultsFiles: '**/results.xml'
-    failTaskOnFailedTests: true
-  condition: succeededOrFailed()
-  displayName: 'Publish Test Results'
+  - task: PublishTestResults@2
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: 'results.xml'
+      testRunTitle: 'Playwright Smoke - $(ENV)'
+      failTaskOnFailedTests: true
+      failTaskOnMissingResultsFile: true
+    condition: succeededOrFailed()
+    displayName: 'Publish Test Results'
 
-- task: PublishPipelineArtifact@1
-  inputs:
-    targetPath: 'playwright-report'
-    artifact: 'playwright-report'
-    publishLocation: 'pipeline'
-  condition: succeededOrFailed()
-  displayName: 'Upload Playwright HTML Report'
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: 'playwright-report'
+      artifact: 'playwright-report'
+      publishLocation: 'pipeline'
+    condition: succeededOrFailed()
+    displayName: 'Upload Playwright HTML Report'
 
+  # Screenshots, videos and traces of failed tests. Playwright leaves no folder when every test passes.
+  - script: mkdir -p test-results
+    condition: succeededOrFailed()
+    displayName: 'Ensure test-results Folder'
+
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: 'test-results'
+      artifact: 'test-results'
+      publishLocation: 'pipeline'
+    condition: succeededOrFailed()
+    displayName: 'Upload Screenshots, Videos and Traces'

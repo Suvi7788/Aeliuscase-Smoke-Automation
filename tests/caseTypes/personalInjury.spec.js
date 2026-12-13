@@ -15,6 +15,8 @@ defineCaseTypeSmoke(profile);
 // Defendant, Edit Case, Medical Provider, Med Index and Settlement (same screens on every non-WCAB case type)
 defineCaseTypeFeatures(profile);
 
+// Books and Team Chat: tests/caseTypes/books.spec.js and teamChat.spec.js (all four case types)
+
 // Personal Injury only: the 'Accident' tab (Accident Intake form). Updates the dedicated automation case's own intake
 // with a unique accident description (Date/Time of Incident are filled first when the case has none yet).
 test.describe(`[${profile.tag}] Personal Injury Accident Intake`, () => {

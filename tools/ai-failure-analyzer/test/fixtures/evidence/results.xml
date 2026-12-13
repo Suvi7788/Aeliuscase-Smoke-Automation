@@ -1,0 +1,126 @@
+<testsuites id="" name="" tests="6" failures="4" skipped="0" errors="0" time="214.2">
+<testsuite name="caseTypes\ledger.spec.js" timestamp="2026-12-12T09:00:00.000Z" hostname="chromium" tests="6" failures="4" skipped="0" time="214.2" errors="0">
+<testcase name="[PI] Ledger › [PI] Ledger receipt: edit the amount @smoke" classname="caseTypes\ledger.spec.js" time="71.3">
+<failure message="ledger.spec.js:7:5 [PI] Ledger receipt: edit the amount @smoke" type="FAILURE">
+<![CDATA[  [chromium] › caseTypes\ledger.spec.js:7:5 › [PI] Ledger › [PI] Ledger receipt: edit the amount @smoke
+
+    TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event "response"
+
+       at ..\pages\LedgerSection.js:16
+
+      14 |   // Saves the form and waits for the API call that stores it
+      15 |   async save(form, method, api) {
+    > 16 |     const saved = this.page.waitForResponse((r) => r.request().method() === method && api.test(new URL(r.url()).pathname), { timeout: 30000 });
+         |                             ^
+      17 |     await form.getByRole('button', { name: 'Save', exact: true }).click();
+        at LedgerSection.save (D:\agent\_work\7\s\pages\LedgerSection.js:16:29)
+        at LedgerSection.editReceipt (D:\agent\_work\7\s\pages\LedgerSection.js:27:17)
+        at D:\agent\_work\7\s\tests\caseTypes\ledger.spec.js:10:7
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event "response"
+
+       at ..\pages\LedgerSection.js:16
+
+        at LedgerSection.save (D:\agent\_work\7\s\pages\LedgerSection.js:16:29)
+        at LedgerSection.editReceipt (D:\agent\_work\7\s\pages\LedgerSection.js:27:17)
+        at D:\agent\_work\7\s\tests\caseTypes\ledger.spec.js:10:7
+]]>
+</failure>
+<system-out>
+<![CDATA[[uat] Ledger opened for case 12345
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium\error-context.md]]
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium-retry1\trace.zip]]
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium-retry1\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium-retry1\error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="[PI] Ledger › [PI] Ledger cost: edit the description @smoke" classname="caseTypes\ledger.spec.js" time="38.4">
+<failure message="ledger.spec.js:14:5 [PI] Ledger cost: edit the description @smoke" type="FAILURE">
+<![CDATA[  [chromium] › caseTypes\ledger.spec.js:14:5 › [PI] Ledger › [PI] Ledger cost: edit the description @smoke
+
+    TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event "response"
+
+       at ..\pages\LedgerSection.js:16
+
+        at LedgerSection.save (D:\agent\_work\7\s\pages\LedgerSection.js:16:29)
+        at LedgerSection.editCost (D:\agent\_work\7\s\pages\LedgerSection.js:34:17)
+        at D:\agent\_work\7\s\tests\caseTypes\ledger.spec.js:16:7
+]]>
+</failure>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-cost-edit-the-description-smoke-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\caseTypes-ledger-PI-Ledger-PI-Ledger-cost-edit-the-description-smoke-chromium\error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="[PI] Ledger › [PI] Ledger total shows the receipts @smoke" classname="caseTypes\ledger.spec.js" time="12.1">
+</testcase>
+<testcase name="[Civil] Ledger › [Civil] Ledger receipt: edit the amount @smoke" classname="caseTypes\ledger.spec.js" time="40.2">
+<failure message="ledger.spec.js:7:5 [Civil] Ledger receipt: edit the amount @smoke" type="FAILURE">
+<![CDATA[  [chromium] › caseTypes\ledger.spec.js:7:5 › [Civil] Ledger › [Civil] Ledger receipt: edit the amount @smoke
+
+    TimeoutError: page.waitForResponse: Timeout 30000ms exceeded while waiting for event "response"
+
+       at ../pages/LedgerSection.js:16
+
+        at LedgerSection.save (/home/vsts/work/1/s/pages/LedgerSection.js:16:29)
+        at LedgerSection.editReceipt (/home/vsts/work/1/s/pages/LedgerSection.js:27:17)
+        at /home/vsts/work/1/s/tests/caseTypes/ledger.spec.js:10:7
+]]>
+</failure>
+<system-out>
+<![CDATA[[uat] Ledger opened for case 12345, owner owner.fake@example.com
+
+[[ATTACHMENT|test-results/caseTypes-ledger-Civil-Ledger-Civil-Ledger-receipt-edit-the-amount-smoke-chromium/test-failed-1.png]]
+
+[[ATTACHMENT|test-results/caseTypes-ledger-Civil-Ledger-Civil-Ledger-receipt-edit-the-amount-smoke-chromium/video.webm]]
+
+[[ATTACHMENT|test-results/caseTypes-ledger-Civil-Ledger-Civil-Ledger-receipt-edit-the-amount-smoke-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="[Civil] Ledger › [Civil] Ledger cost: edit the description @smoke" classname="caseTypes\ledger.spec.js" time="15.0">
+</testcase>
+<testcase name="[Civil] Ledger › [Civil] Ledger total shows the receipts @smoke" classname="caseTypes\ledger.spec.js" time="37.2">
+<failure message="ledger.spec.js:20:5 [Civil] Ledger total shows the receipts @smoke" type="FAILURE">
+<![CDATA[  [chromium] › caseTypes/ledger.spec.js:20:5 › [Civil] Ledger › [Civil] Ledger total shows the receipts @smoke
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('app-ledger').getByRole('row').filter({ hasText: /^\s*TOTAL/ }).locator('td').nth(1)
+    Expected: "$100.00"
+    Received: "$90.00"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" with timeout 5000ms
+      - waiting for locator('app-ledger').getByRole('row').filter({ hasText: /^\s*TOTAL/ }).locator('td').nth(1)
+        9 × locator resolved to <td>$90.00</td>
+          - unexpected value "$90.00"
+
+      20 |     test(`[${type}] Ledger total shows the receipts @smoke`, async ({ page }) => {
+      21 |       const ledger = new LedgerSection(page);
+    > 22 |       await expect(ledger.totalCell()).toHaveText('$100.00');
+         |                                        ^
+        at /home/vsts/work/1/s/tests/caseTypes/ledger.spec.js:22:40
+]]>
+</failure>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results/caseTypes-ledger-Civil-Ledger-Civil-Ledger-total-shows-the-receipts-smoke-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

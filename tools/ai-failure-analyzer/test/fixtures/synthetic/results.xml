@@ -1,0 +1,188 @@
+<testsuites id="" name="" tests="16" failures="12" skipped="1" errors="0" time="321.5">
+<testsuite name="env\dashboard.spec.js" timestamp="2026-12-01T22:30:00.000Z" hostname="chromium" tests="2" failures="2" skipped="0" time="40" errors="0">
+<testcase name="Dashboard › Open firm dashboard @smoke" classname="env\dashboard.spec.js" time="20">
+<failure message="dashboard.spec.js:8:5 Dashboard › Open firm dashboard @smoke" type="FAILURE">
+<![CDATA[  [chromium] › env\dashboard.spec.js:8:5 › Dashboard › Open firm dashboard @smoke
+
+    Error: page.goto: net::ERR_CONNECTION_REFUSED at https://uat.example.test/dashboard
+    Call log:
+      - navigating to "https://uat.example.test/dashboard", waiting until "load"
+
+       7 | test('Open firm dashboard @smoke', async ({ page }) => {
+    >  8 |   await page.goto('/dashboard');
+         |              ^
+]]>
+</failure>
+</testcase>
+<testcase name="Dashboard › Open task tile @smoke" classname="env\dashboard.spec.js" time="20">
+<failure message="dashboard.spec.js:14:5 Dashboard › Open task tile @smoke" type="FAILURE">
+<![CDATA[    Error: page.goto: net::ERR_CONNECTION_REFUSED at https://uat.example.test/tasks
+    Call log:
+      - navigating to "https://uat.example.test/tasks", waiting until "load"
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="env\events.spec.js" tests="2" failures="2" skipped="0" time="40" errors="0">
+<testcase name="Events › Open event list @smoke" classname="env\events.spec.js" time="20">
+<failure message="events.spec.js:9:5 Events › Open event list @smoke" type="FAILURE">
+<![CDATA[    Error: page.goto: net::ERR_CONNECTION_REFUSED at https://uat.example.test/events
+    Call log:
+      - navigating to "https://uat.example.test/events", waiting until "load"
+]]>
+</failure>
+</testcase>
+<testcase name="Events › Print event list @smoke" classname="env\events.spec.js" time="20">
+<failure message="events.spec.js:20:5 Events › Print event list @smoke" type="FAILURE">
+<![CDATA[    Error: page.goto: net::ERR_CONNECTION_REFUSED at https://uat.example.test/events/print
+    Call log:
+      - navigating to "https://uat.example.test/events/print", waiting until "load"
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="env\messages.spec.js" tests="1" failures="1" skipped="0" time="20" errors="0">
+<testcase name="Messages › Open message list @smoke" classname="env\messages.spec.js" time="20">
+<failure message="messages.spec.js:7:5 Messages › Open message list @smoke" type="FAILURE">
+<![CDATA[    Error: page.goto: net::ERR_CONNECTION_REFUSED at https://uat.example.test/messages
+    Call log:
+      - navigating to "https://uat.example.test/messages", waiting until "load"
+]]>
+</failure>
+</testcase>
+</testsuite>
+<testsuite name="case\party.spec.js" tests="3" failures="2" skipped="1" time="60" errors="0">
+<testcase name="Party › Add party @smoke" classname="case\party.spec.js" time="12.5">
+<failure message="party.spec.js:21:5 Party › Add party @smoke" type="FAILURE">
+<![CDATA[    Error: locator.click: Error: strict mode violation: getByRole('button', { name: 'Save' }) resolved to 2 elements:
+        1) <button class="btn-primary">Save</button> aka getByRole('button', { name: 'Save' }).first()
+        2) <button class="btn-link">Save</button> aka getByRole('button', { name: 'Save' }).nth(1)
+
+    Call log:
+      - waiting for getByRole('button', { name: 'Save' })
+
+      20 |   await party.fill(data);
+    > 21 |   await page.getByRole('button', { name: 'Save' }).click();
+]]>
+</failure>
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\case-party-Party-Add-party-smoke-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\case-party-Party-Add-party-smoke-chromium\error-context.md]]
+]]>
+</system-out>
+</testcase>
+<testcase name="Party › Edit party @smoke" classname="case\party.spec.js" time="9">
+<failure message="party.spec.js:30:5 Party › Edit party @smoke" type="FAILURE">
+<![CDATA[    TypeError: Cannot read properties of undefined (reading 'firstName')
+
+       at PartyPage.fillName (D:\repo\pages\PartyPage.js:12:30)
+       at D:\repo\tests\case\party.spec.js:30:5
+]]>
+</failure>
+</testcase>
+<testcase name="Party › Delete party @smoke" classname="case\party.spec.js" time="0">
+<skipped/>
+</testcase>
+</testsuite>
+<testsuite name="case\createCase.spec.js" tests="2" failures="2" skipped="0" time="40" errors="0">
+<testcase name="Create Case › Create case with fixed number @smoke" classname="case\createCase.spec.js" time="15">
+<failure message="createCase.spec.js:18:5 Create Case › Create case with fixed number @smoke" type="FAILURE">
+<![CDATA[    Error: Case AUTOMATION-FIXED already exists; the create form rejected it.
+]]>
+</failure>
+</testcase>
+<testcase name="Create Case › Case number shown after save @smoke" classname="case\createCase.spec.js" time="25">
+<failure message="createCase.spec.js:38:5 Create Case › Case number shown after save @smoke" type="FAILURE">
+<![CDATA[    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('.case-header .case-number')
+    Expected: "AE00200"
+    Received: ""
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" with timeout 5000ms
+      - waiting for locator('.case-header .case-number')
+        9 × locator resolved to <span class="case-number"></span>
+]]>
+</failure>
+<system-out>
+<![CDATA[[uat] Case AUTOMATION-NEW created
+
+[[ATTACHMENT|/home/vsts/work/1/s/test-results/case-createCase-Create-Ca-1a2b3-ber-shown-after-save-smoke-chromium/test-failed-1.png]]
+
+[[ATTACHMENT|/home/vsts/work/1/s/test-results/case-createCase-Create-Ca-1a2b3-ber-shown-after-save-smoke-chromium/error-context.md]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="case\notes.spec.js" tests="3" failures="2" skipped="0" time="61.5" errors="0">
+<testcase name="Notes › Note list shows saved note @smoke" classname="case\notes.spec.js" time="21">
+<failure message="notes.spec.js:15:5 Notes › Note list shows saved note @smoke" type="FAILURE">
+<![CDATA[    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  locator('.note-list .note-title').first()
+    Expected: "Synthetic note 42 by qa.user@example.com"
+    Received: "Synthetic note 41 by qa.user@example.com"
+    Timeout:  5000ms
+]]>
+</failure>
+</testcase>
+<testcase name="Notes › Delete note @smoke" classname="case\notes.spec.js" time="30">
+<failure message="notes.spec.js:31:5 Notes › Delete note @smoke" type="FAILURE">
+<![CDATA[    Error: locator.click: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('menuitem', { name: 'Delete note' })
+
+    Login as qa.user@example.com with password=Hunter2Secret! and header Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Retry #1 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator:  getByText('Note deleted')
+    Expected: visible
+    Received: hidden
+    Timeout:  5000ms
+
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Retry #2 ───────────────────────────────────────────────────────────────────────────────────────
+
+    Error: locator.click: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('menuitem', { name: 'Delete note' })
+]]>
+</failure>
+<system-out>
+<![CDATA[Contact the case owner at 555-123-4567 or owner@example.com
+
+[[ATTACHMENT|test-results\case-notes-Notes-Delete-note-smoke-chromium\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\case-notes-Notes-Delete-note-smoke-chromium-retry1\trace.zip]]
+
+[[ATTACHMENT|test-results\case-notes-Notes-Delete-note-smoke-chromium-retry2\test-failed-1.png]]
+
+[[ATTACHMENT|test-results\case-notes-Notes-Delete-note-smoke-chromium-retry2\video.webm]]
+
+[[ATTACHMENT|test-results\case-notes-Notes-Delete-note-smoke-chromium\missing-file.png]]
+]]>
+</system-out>
+</testcase>
+<testcase name="Notes › Add note @smoke" classname="case\notes.spec.js" time="10.5">
+<system-out>
+<![CDATA[
+[[ATTACHMENT|test-results\case-notes-Notes-Add-note-smoke-chromium\test-failed-1.png]]
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="search.spec.js" tests="1" failures="0" skipped="0" time="5" errors="0">
+<testcase name="Search case @smoke" classname="search.spec.js" time="5">
+</testcase>
+</testsuite>
+</testsuites>

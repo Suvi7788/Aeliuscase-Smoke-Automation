@@ -20,12 +20,18 @@ function ownRecordTracker({ kind, createApi, marker, deletePath, linked = {},
     deleted = (response, body) => !!body.succeeded, deleteParams = { deleteLinkedTime: 'false' } }) {
     const owned = new Set();
     const linkedOwned = [];
-    let auth = null, apiOrigin = null;
+    let auth = null, firmId = null, apiOrigin = null;
     return {
+        // ids saved by the test that carry no marker (e.g. a chat attachment message), and ids the UI already deleted
+        track: (id) => owned.add(id),
+        untrack: (id) => owned.delete(id),
         attach(page) {
             page.on('request', (request) => {
                 const header = request.headers().authorization;
-                if (header && /\/api\//.test(request.url())) { auth = header; apiOrigin = new URL(request.url()).origin; }
+                if (header && /\/api\//.test(request.url())) {
+                    auth = header; apiOrigin = new URL(request.url()).origin;
+                    if (request.headers().firmid) firmId = request.headers().firmid;     // required by some APIs (Chat)
+                }
             });
             page.on('response', async (response) => {
                 const request = response.request();
@@ -43,7 +49,7 @@ function ownRecordTracker({ kind, createApi, marker, deletePath, linked = {},
             const remove = async (label, path) => {
                 try {
                     const response = await page.request.delete(`${apiOrigin}${path}`,
-                        { headers: { authorization: auth }, params: deleteParams });
+                        { headers: { authorization: auth, ...(firmId ? { firmid: firmId } : {}) }, params: deleteParams });
                     const body = await response.json().catch(() => ({}));
                     if (!deleted(response, body)) console.warn(`${label} cleanup failed: HTTP ${response.status()}`);
                 } catch (e) { console.warn(`${label} cleanup failed: ${e.message.split('\n')[0]}`); }

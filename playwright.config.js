@@ -34,7 +34,11 @@ export default defineConfig({
     // ✅ baseURL comes from env file
     baseURL: process.env.BASE_URL,
 
-    trace: 'on-first-retry',
+    // Records every test's first attempt and keeps the trace only when that attempt fails, so a failure
+    // has network and console evidence even without retries. Retries are not recorded (one trace per
+    // failed test), and a passed test leaves no trace. The filmstrip is off: the video and failure
+    // screenshot below already cover it. DOM snapshots stay on because the network log needs them.
+    trace: { mode: 'retain-on-first-failure', screenshots: false },
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
 

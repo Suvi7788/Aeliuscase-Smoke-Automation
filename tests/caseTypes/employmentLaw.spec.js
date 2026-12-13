@@ -15,6 +15,8 @@ defineCaseTypeSmoke(profile);
 // Defendant, Edit Case, Medical Provider, Med Index and Settlement (same screens on every non-WCAB case type)
 defineCaseTypeFeatures(profile);
 
+// Books and Team Chat: tests/caseTypes/books.spec.js and teamChat.spec.js (all four case types)
+
 // Employment Law only: the 'COA' tab (Cause of Action, read-only until Edit), on the dedicated automation case
 test.describe(`[${profile.tag}] Employment Law Cause of Action`, () => {
     test.beforeEach(async ({ page }) => {
