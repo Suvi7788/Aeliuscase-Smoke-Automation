@@ -128,7 +128,7 @@ test('reports are written as JSON and Markdown, with the mock banner and artifac
   const out = tempDir();
   const { jsonPath, mdPath } = writeReports(r, out, { artifactsLinkBase: path.relative(out, FIXTURE).replace(/\\/g, '/') });
   const json = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-  assert.equal(json.schemaVersion, 2);
+  assert.equal(json.schemaVersion, 4);
   assert.equal(json.failures.length, 11);
   const md = fs.readFileSync(mdPath, 'utf8');
   assert.match(md, /MOCK ANALYSIS: not AI-generated/);

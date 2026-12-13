@@ -38,7 +38,10 @@ test('evidence is text only: video and trace are flagged, never included', () =>
   const json = JSON.stringify(evidence);
   assert.doesNotMatch(json, /FAKE-WEBM|FAKE-TRACE|FAKE-PNG/, 'no media content in the evidence');
   assert.deepEqual(evidence.media.video, { available: true, sent: false });
-  assert.deepEqual(evidence.media.trace, { available: true, sent: false });
+  assert.deepEqual(evidence.media.trace, { available: true, sent: false, readForNetworkEvidence: false, fromAttempt: 1, source: null });
+  // The fixture's trace.zip is a placeholder, not a ZIP: reported as unreadable, never guessed at.
+  assert.equal(evidence.network.available, false);
+  assert.match(evidence.network.reason, /could not be read \(not a ZIP archive\)/);
   assert.equal(evidence.pageSnapshot.fromAttempt, 1);
   assert.equal(evidence.retryHistory.length, 3);
 });

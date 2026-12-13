@@ -4,8 +4,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+const zlib = require('zlib');
+
 const FIXTURE = path.join(__dirname, 'fixtures', 'synthetic');
 const RESULTS = path.join(FIXTURE, 'results.xml');
+// Evidence fixture: a page object reached from two steps, two case types, and a real Playwright trace.
+const EVIDENCE = path.join(__dirname, 'fixtures', 'evidence');
+const EVIDENCE_RESULTS = path.join(EVIDENCE, 'results.xml');
+const EVIDENCE_TRACE = path.join(EVIDENCE, 'test-results', 'caseTypes-ledger-PI-Ledger-PI-Ledger-receipt-edit-the-amount-smoke-chromium-retry1', 'trace.zip');
 
 const created = [];
 
@@ -52,4 +58,51 @@ function failure(overrides = {}) {
   };
 }
 
-module.exports = { FIXTURE, RESULTS, tempDir, failure };
+/**
+ * Writes a ZIP file (deflated entries) for the trace reader tests.
+ * @param {string} file
+ * @param {Record<string, string|Buffer>} entries
+ */
+function writeZip(file, entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(entries)) {
+    const data = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+    const packed = zlib.deflateRawSync(data);
+    const nameBuf = Buffer.from(name, 'utf8');
+    const crc = zlib.crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(packed.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBuf, packed);
+    centrals.push(central, nameBuf);
+    offset += local.length + nameBuf.length + packed.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  fs.writeFileSync(file, Buffer.concat([...locals, cd, end]));
+  return file;
+}
+
+module.exports = { FIXTURE, RESULTS, EVIDENCE, EVIDENCE_RESULTS, EVIDENCE_TRACE, tempDir, failure, writeZip };

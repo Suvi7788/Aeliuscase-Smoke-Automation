@@ -1,12 +1,17 @@
 'use strict';
 
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { parseJunitFile } = require('./parse-junit');
 const { collectArtifacts } = require('./artifacts');
 const { evaluateRules } = require('./rules');
 const { groupFailures } = require('./cluster');
 const { buildEvidence } = require('./evidence');
+const { collectSourceEvidence, describeCallPath } = require('./source');
+const { groupContext } = require('./group-context');
+const { traceEvidence, testDiagnostics, groupCoverage } = require('./trace-evidence');
+const { summaryPathFor, traceSummary } = require('./trace');
 const { redact, redactDeep } = require('./redact');
 const { enforce, classifyFromSignals } = require('./guardrails');
 const { CATEGORIES: C, LABELS } = require('./categories');
@@ -14,7 +19,11 @@ const { createProvider } = require('../providers');
 const { validateResult } = require('../providers/provider');
 
 // 2: adds `mode` ('tests' or 'execution-only') and `execution` (lib/execution.js) when run through run-local.js.
-const SCHEMA_VERSION = 2;
+// 3: adds per-group `context`, `diagnosis` and `evidence` (source, network, browser), and per-failure `code`.
+// 4: adds per-failure `diagnostics` (trace, network, console availability, HTTP failures, missing evidence),
+//    per-group `evidenceCoverage`, top-level `evidenceAvailability` and `traceSummaries`. The trace is read
+//    from the first failed attempt that has one, and the group representative is a member with a trace.
+const SCHEMA_VERSION = 4;
 
 /**
  * Refuses to hand a provider anything that redaction would still change. buildEvidence()
@@ -49,6 +58,33 @@ function ciContext(env = process.env) {
   };
 }
 
+function sha1Of(file) {
+  return crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
+}
+
+/**
+ * Saves the redacted summary of a trace next to it (trace.summary.json), so the evidence survives when
+ * run-local.js removes the raw trace (KEEP_TRACES=0). Returns the entry for result.traceSummaries.
+ */
+function writeTraceSummary(f, artifactsRoot, redactOptions) {
+  const traceRel = f.artifacts.traceEvidence.trace.path;
+  const traceAbs = path.join(artifactsRoot, ...traceRel.split('/'));
+  const summaryRel = summaryPathFor(traceRel);
+  try {
+    const sha1 = sha1Of(traceAbs);
+    const summary = traceSummary(f.traceEv.raw, f.traceEv.network.expectedRequests, {
+      traceFile: path.basename(traceRel),
+      sha1,
+      bytes: fs.statSync(traceAbs).size,
+      redactDeep: (v) => redactDeep(v, redactOptions),
+    });
+    fs.writeFileSync(path.join(artifactsRoot, ...summaryRel.split('/')), `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+    return { trace: traceRel, summary: summaryRel, traceSha1: sha1, written: true };
+  } catch (err) {
+    return { trace: traceRel, summary: summaryRel, traceSha1: null, written: false, error: err.code || err.message };
+  }
+}
+
 /**
  * Runs the whole analysis.
  * @param {object} options
@@ -60,6 +96,8 @@ function ciContext(env = process.env) {
  *   providerOptions
  *   maxGroups      most groups sent to the provider (default 25)
  *   redactOptions  passed to redact()
+ *   envName        ENV the tests ran with (default: ENV), used in suggested re-run commands
+ *   writeTraceSummaries  save a redacted trace.summary.json next to every trace that was read (default false)
  */
 async function analyze(options) {
   const resultsFile = path.resolve(options.resultsFile);
@@ -68,6 +106,7 @@ async function analyze(options) {
   const testDir = options.testDir || 'tests';
   const maxGroups = options.maxGroups ?? 25;
   const redactOptions = options.redactOptions;
+  const envName = /^[a-z][a-z0-9-]{0,15}$/i.test(options.envName ?? process.env.ENV ?? '') ? (options.envName ?? process.env.ENV) : null;
   const provider = createProvider(options.provider, options.providerOptions);
   const info = provider.info;
 
@@ -77,7 +116,14 @@ async function analyze(options) {
   for (const f of failures) {
     f.artifacts = collectArtifacts(f, artifactsRoot);
     f.signals = evaluateRules(f, { snapshotText: readSnapshot(f.artifacts, artifactsRoot) });
+    f.source = collectSourceEvidence(f, { sourceRoot, testDir });
+    // Network and console evidence from the first failed attempt's trace, for every failed test.
+    f.traceEv = traceEvidence(f, f.artifacts, artifactsRoot, f.source.expectedRequests);
+    f.diagnostics = redactDeep(testDiagnostics(f, f.traceEv), redactOptions).value;
   }
+  const traceSummaries = options.writeTraceSummaries
+    ? failures.filter((f) => f.traceEv.raw && f.artifacts.traceEvidence?.trace).map((f) => writeTraceSummary(f, artifactsRoot, redactOptions))
+    : [];
 
   // 2. Groups; the same error across many spec files is a sign of a shared (environment) cause.
   const groups = groupFailures(failures);
@@ -88,17 +134,24 @@ async function analyze(options) {
     }
   }
 
-  // 3. One provider call per group, on redacted evidence for a representative test.
+  // 3. One provider call per group, on redacted evidence for a representative test: the first member
+  //    with trace evidence, so the group's network and console evidence is used when any member has it.
   const groupResults = [];
   for (const [index, g] of groups.entries()) {
-    const rep = g.members[0];
-    const { evidence, redactions } = buildEvidence(rep, rep.artifacts, { artifactsRoot, sourceRoot, testDir, ruleSignals: rep.signals, redactOptions });
+    const rep = g.members.find((m) => m.traceEv.status.source) || g.members[0];
+    g.representative = rep;
+    const { evidence, redactions } = buildEvidence(rep, rep.artifacts, { artifactsRoot, sourceRoot, testDir, ruleSignals: rep.signals, redactOptions, envName, source: rep.source, traceEvidence: rep.traceEv });
+    const coverage = redactDeep(groupCoverage(g.members.map((m) => m.diagnostics)), redactOptions).value;
+    const sourceByMember = new Map(g.members.map((m) => [m, m.source]));
+    const context = redactDeep(groupContext(g, sourceByMember, { testDir, redactText: (t) => redact(t, redactOptions).text }), redactOptions).value;
     const request = {
       groupId: g.id,
       signature: redact(g.signature, redactOptions).text,
       memberCount: g.members.length,
       widespread: g.widespread,
       members: g.members.map((m) => ({ title: redact(m.title, redactOptions).text, file: `${testDir}/${m.file}`, line: m.line })),
+      groupContext: context,
+      evidenceCoverage: coverage,
       evidence,
     };
 
@@ -128,6 +181,8 @@ async function analyze(options) {
     const { value: safeProposal } = redactDeep(proposal, redactOptions);
     groupResults.push({
       group: g,
+      context,
+      coverage,
       evidence,
       redactions,
       classification: {
@@ -150,10 +205,10 @@ async function analyze(options) {
     });
   }
 
-  return buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults, info, maxGroups, redactOptions, testDir });
+  return buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults, info, maxGroups, redactOptions, testDir, traceSummaries });
 }
 
-function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults, info, maxGroups, redactOptions, testDir }) {
+function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults, info, maxGroups, redactOptions, testDir, traceSummaries = [] }) {
   const byCategory = Object.fromEntries(Object.values(C).map((c) => [c, 0]));
   const failures = [];
   for (const { group, classification, evidence, redactions } of groupResults) {
@@ -168,19 +223,27 @@ function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults,
         durationSec: m.durationSec,
         retries: m.retries,
         groupId: group.id,
-        isGroupRepresentative: m === group.members[0],
+        isGroupRepresentative: m === group.representative,
         error: redact(m.error.split('\n').slice(0, 12).join('\n'), redactOptions).text,
         retryHistory: m.attempts.map((a) => ({ attempt: a.attempt, error: redact(a.message.split('\n')[0], redactOptions).text })),
         artifacts: {
           screenshot: m.artifacts.screenshot?.path || null,
           pageSnapshot: m.artifacts.pageSnapshot?.path || null,
           trace: m.artifacts.trace?.path || null,
+          traceSummary: m.artifacts.traceEvidence?.summary?.path || null,
           video: m.artifacts.video?.path || null,
           missing: m.artifacts.missing,
         },
+        code: redactDeep({
+          failingTestLine: m.source.failingTestLine?.line ?? null,
+          failingLocation: m.source.failingLocation,
+          callPath: describeCallPath(m.source.callPath) || null,
+          expectedRequests: m.source.expectedRequests,
+        }, redactOptions).value,
+        diagnostics: m.diagnostics,
         ruleSignals: redactDeep(m.signals, redactOptions).value,
         classification,
-        evidenceSent: m === group.members[0] ? { media: evidence.media, truncation: evidence.truncation, pageSnapshotSelection: evidence.pageSnapshot?.selection || null, sourceSnippets: evidence.source.map((s) => `${s.file}:${s.line}`), redactions } : null,
+        evidenceSent: m === group.representative ? { media: evidence.media, truncation: evidence.truncation, pageSnapshotSelection: evidence.pageSnapshot?.selection || null, sourceSnippets: evidence.source.map((s) => `${s.file}:${s.line}`), redactions } : null,
       });
     }
   }
@@ -201,7 +264,17 @@ function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults,
     },
     run: summary,
     totals: { failures: failures.length, groups: groupResults.length, analysedGroups: Math.min(groupResults.length, maxGroups), byCategory },
-    groups: groupResults.map(({ group, classification }) => ({
+    evidenceAvailability: {
+      failures: failures.length,
+      withTrace: failures.filter((f) => f.diagnostics.trace.recorded).length,
+      withNetwork: failures.filter((f) => f.diagnostics.network.available).length,
+      withConsole: failures.filter((f) => f.diagnostics.console.available).length,
+      fromSavedSummary: failures.filter((f) => f.diagnostics.trace.source === 'trace-summary').length,
+    },
+    // Redacted trace summaries written in this analysis (only with writeTraceSummaries): run-local.js
+    // removes a raw trace only when its summary is listed here and the trace is unchanged (same SHA-1).
+    traceSummaries,
+    groups: groupResults.map(({ group, classification, context, coverage, evidence }) => ({
       id: group.id,
       signature: redact(group.signature, redactOptions).text,
       size: group.members.length,
@@ -210,6 +283,11 @@ function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults,
       category: classification.category,
       confidence: classification.confidence,
       source: classification.source,
+      representativeTest: redact(group.representative.title, redactOptions).text,
+      context,
+      evidenceCoverage: coverage,
+      diagnosis: evidence.diagnosis,
+      evidence: { code: evidence.code, source: evidence.source, network: evidence.network, browser: evidence.browser, pageSnapshot: evidence.pageSnapshot },
     })),
     failures,
     flaky: flaky.map((f) => ({ id: f.id, title: redact(f.title, redactOptions).text, file: `${testDir}/${f.file}` })),
@@ -217,7 +295,12 @@ function buildResult({ resultsFile, artifactsRoot, summary, flaky, groupResults,
       'Rule signals are pattern matches on error text and the page snapshot; they do not understand the application.',
       'A failure is only called an application defect when the application itself shows an error or returns HTTP 500 and confidence is at least 0.75; otherwise it is UNKNOWN.',
       'Redaction is pattern-based. It removes credentials, emails, phone numbers and similar, but not names or case numbers with no fixed format.',
-      'Videos and traces are never sent to a provider. Screenshots are flagged when useful but not sent in this phase.',
+      'Videos and traces are never sent to a provider. A trace, when one exists, is read locally for request methods, paths, statuses, short error messages, console errors and page errors only: no headers, cookies or request bodies, and response bodies only for the error fields of failed API calls.',
+      'The raw trace.zip itself is a full Playwright recording (request and response bodies, headers including cookies, DOM snapshots). It stays in test-results/ and in the HTML report\'s data folder, which git ignores, unless removed with KEEP_TRACES=0; CI uploads test-results/ as a pipeline artifact.',
+      'Network and console evidence comes from the trace of each test\'s first failed attempt. The project records every first attempt and keeps it on failure (trace: retain-on-first-failure); runs made with another setting, or tests whose trace was removed without a saved summary, have none.',
+      'Source evidence is read from the current checkout, which may differ from the code that ran (for example on another branch or after edits).',
+      'Evidence availability, HTTP failures and console errors are collected for every failed test; the full evidence (snapshot, code, diagnosis) is built for one representative test per group.',
+      'Possible explanations are hypotheses consistent with the evidence; none is confirmed by this analysis.',
     ],
   };
 }

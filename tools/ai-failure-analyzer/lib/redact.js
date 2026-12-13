@@ -11,9 +11,12 @@ const PATTERNS = [
   { name: 'BEARER', re: /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi },
   { name: 'ANTHROPIC_KEY', re: /\bsk-ant-[A-Za-z0-9_-]{10,}/g },
   // "(?!\[REDACTED)" keeps redaction idempotent: running it twice changes nothing.
-  { name: 'SECRET_ASSIGNMENT', re: /\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|client[_-]?secret|cookie|set-cookie|session(?:id)?|authorization)(\s*["']?\s*[:=]\s*["']?)(?!\[REDACTED)([^\s"',;&]{3,})/gi, keepGroups: 2 },
+  // Whole header lines: a cookie header holds several name=value pairs, an Authorization header a scheme and a credential.
+  { name: 'COOKIE_HEADER', re: /\b((?:set-)?cookie\s*["']?\s*:\s*["']?)(?![\s"']*\[REDACTED)[^\n"']+/gi, keepGroups: 1 },
+  { name: 'AUTH_HEADER', re: /\b((?:proxy-)?authorization\s*["']?\s*:\s*["']?)(?![\s"']*\[REDACTED)[^\n"']+/gi, keepGroups: 1 },
+  { name: 'SECRET_ASSIGNMENT', re: /\b(password|passwd|pwd|secret|token|access_token|refresh_token|id_token|recaptcha_token|api[_-]?key|api[_-]?secret|access[_-]?key|client[_-]?secret|private[_-]?key|cookie|set-cookie|session(?:id)?|authorization)(\s*["']?\s*[:=]\s*["']?)(?!\[REDACTED)([^\s"',;&]{3,})/gi, keepGroups: 2 },
   { name: 'URL_CREDENTIALS', re: /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s:/@]+:[^\s/@]+@/gi, keepGroups: 1 },
-  { name: 'URL_SECRET_PARAM', re: /([?&](?:token|access_token|id_token|code|key|sig|signature|password|session)=)(?!\[REDACTED)[^&\s"']+/gi, keepGroups: 1 },
+  { name: 'URL_SECRET_PARAM', re: /([?&](?:token|access_token|refresh_token|id_token|recaptcha_token|code|key|api_key|apikey|client_secret|sig|signature|password|session|auth|jwt)=)(?!\[REDACTED)[^&\s"']+/gi, keepGroups: 1 },
   { name: 'EMAIL', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
   { name: 'SSN', re: /\b\d{3}-\d{2}-\d{4}\b/g },
   { name: 'CARD', re: /\b(?:\d[ -]?){13,16}\b/g, test: luhn },

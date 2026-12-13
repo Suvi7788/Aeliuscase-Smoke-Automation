@@ -3,9 +3,13 @@
 const fs = require('fs');
 const path = require('path');
 const { redactDeep } = require('./redact');
+const { collectSourceEvidence } = require('./source');
+const { traceEvidence } = require('./trace-evidence');
+const { buildDiagnosis } = require('./diagnosis');
 
 // Builds the text evidence a provider sees for one failure. Text first: error, call log, page
-// snapshot excerpt, source code around the failing line, retry history. Screenshots are only
+// snapshot excerpt, source code along the call path (source.js), network and browser activity
+// from the trace of the first failed attempt when there is one (trace-evidence.js), a structured diagnosis (diagnosis.js), retry history. Screenshots are only
 // flagged (available / recommended), and videos and traces are only listed as present. No
 // image, video or trace content is ever placed in the evidence.
 //
@@ -17,8 +21,6 @@ const LIMITS = Object.freeze({
   callLogChars: 4000,
   stdoutChars: 2000,
   snapshotChars: 12000,
-  sourceContextLines: 12,
-  pageObjectSnippets: 2,
 });
 
 const ALERT_WORDS = /\b(alert|alertdialog|dialog|toast|snackbar|error|errors|failed|failure|invalid|required|denied|forbidden|unauthori[sz]ed|not found|something went wrong|exception|unavailable|timed? ?out|warning|500|502|503|504)\b/i;
@@ -89,27 +91,22 @@ function snapshotExcerpt(markdown, errorText, maxChars) {
   return { text: c.text, truncated: c.truncated, strategy, snapshotChars: markdown.length, elementCount };
 }
 
-function snippet(file, line, context) {
-  const text = readText(file);
-  if (text == null || !line) return null;
-  const lines = text.split(/\r?\n/);
-  const from = Math.max(1, line - context);
-  const to = Math.min(lines.length, line + context);
+/** Messages a person would read on the page: alerts, dialogs, toasts and validation text. */
+function pageMessages(markdown, max = 10) {
   const out = [];
-  for (let n = from; n <= to; n += 1) out.push(`${n === line ? '>' : ' '} ${String(n).padStart(4)} | ${lines[n - 1]}`);
-  return out.join('\n');
-}
-
-/** Page-object frames from the stack ("at ... (D:\\repo\\pages\\X.js:42:7)"). */
-function pageObjectFrames(stack, sourceRoot) {
-  const frames = [];
-  for (const line of stack || []) {
-    const m = /((?:[A-Za-z]:)?[^\s()]*?[\\/](pages|utils|helpers|fixtures|config)[\\/][^\s():]+\.[cm]?[jt]s):(\d+)(?::\d+)?/.exec(line);
-    if (!m) continue;
-    const rel = m[1].replace(/\\/g, '/').replace(/^.*?\/((?:pages|utils|helpers|fixtures|config)\/)/, '$1');
-    frames.push({ file: rel, abs: path.join(sourceRoot, ...rel.split('/')), line: Number(m[3]) });
+  for (const raw of String(markdown || '').split(/\r?\n/)) {
+    const line = raw.replace(/\s*\[(?:ref|cursor|active|level|checked|expanded|selected|disabled)(?:=[^\]]*)?\]/g, '');
+    let text = null;
+    let m;
+    if ((m = /^\s*- (alert|alertdialog|status)\b[^:]*:\s*(.+)$/.exec(line))) text = m[2];
+    else if ((m = /^\s*- (alert|alertdialog|status) "([^"]+)"/.exec(line))) text = m[2];
+    else if ((m = /^\s*- [\w-]+(?: "[^"]*")?:\s*"?(.*?(?:is required|are required|must be|is invalid|not valid|please (?:enter|select|provide)|cannot be|could not|failed to|went wrong|not allowed|already exists|is missing|error occurred)[^"]*)"?\s*$/i.exec(line))) text = m[1];
+    if (!text) continue;
+    text = text.replace(/^"|"$/g, '').replace(/\s+/g, ' ').trim();
+    if (text.length < 3 || /^\/url:/.test(text)) continue;
+    out.push(text.length > 200 ? `${text.slice(0, 200)} …` : text);
   }
-  return frames;
+  return [...new Set(out)].slice(0, max);
 }
 
 function screenshotDecision(failure, artifacts, snapshot) {
@@ -123,7 +120,8 @@ function screenshotDecision(failure, artifacts, snapshot) {
 /**
  * @param {object} failure    from parseJunit
  * @param {object} artifacts  from collectArtifacts
- * @param {object} options    { artifactsRoot, sourceRoot, testDir, ruleSignals, redactOptions }
+ * @param {object} options    { artifactsRoot, sourceRoot, testDir, ruleSignals, redactOptions, envName,
+ *                              source, traceEvidence }  (source and traceEvidence: already collected, to avoid reading twice)
  * @returns {{ evidence: object, redactions: Record<string, number> }}
  */
 function buildEvidence(failure, artifacts, options = {}) {
@@ -132,19 +130,27 @@ function buildEvidence(failure, artifacts, options = {}) {
   const artifactsRoot = options.artifactsRoot || process.cwd();
 
   let snapshot = null;
+  let messages = [];
   if (artifacts.pageSnapshot) {
     const md = readText(path.join(artifactsRoot, ...artifacts.pageSnapshot.path.split('/')));
-    if (md) snapshot = snapshotExcerpt(md, `${failure.error}\n${failure.callLog}`, LIMITS.snapshotChars);
+    if (md) {
+      snapshot = snapshotExcerpt(md, `${failure.error}\n${failure.callLog}`, LIMITS.snapshotChars);
+      messages = pageMessages(md);
+    }
   }
 
-  const specPath = path.join(sourceRoot, testDir, ...failure.file.split('/'));
-  const source = [];
-  const specSnippet = snippet(specPath, failure.line, LIMITS.sourceContextLines);
-  if (specSnippet) source.push({ file: `${testDir}/${failure.file}`, line: failure.line, code: specSnippet });
-  for (const frame of pageObjectFrames(failure.stack, sourceRoot).slice(0, LIMITS.pageObjectSnippets)) {
-    const code = snippet(frame.abs, frame.line, 8);
-    if (code) source.push({ file: frame.file, line: frame.line, code });
-  }
+  const sourceEvidence = options.source || collectSourceEvidence(failure, { sourceRoot, testDir });
+  const { network, trace } = options.traceEvidence || traceEvidence(failure, artifacts, artifactsRoot, sourceEvidence.expectedRequests);
+  const specFile = `${testDir}/${failure.file}`;
+  const diagnosis = buildDiagnosis({
+    failure,
+    source: sourceEvidence,
+    network: { available: network.available, reason: network.reason, expected: network.expectedRequests, trace },
+    pageMessages: messages,
+    artifacts,
+    specFile,
+    envName: options.envName,
+  });
 
   const error = cap(failure.error, LIMITS.errorChars);
   const callLog = cap(failure.callLog, LIMITS.callLogChars);
@@ -153,8 +159,9 @@ function buildEvidence(failure, artifacts, options = {}) {
     test: {
       id: failure.id,
       title: failure.title,
-      file: `${testDir}/${failure.file}`,
+      file: specFile,
       line: failure.line,
+      failingLine: sourceEvidence.failingTestLine?.line ?? null,
       tags: failure.tags,
       durationSec: failure.durationSec,
     },
@@ -164,12 +171,31 @@ function buildEvidence(failure, artifacts, options = {}) {
     retryHistory: (failure.attempts || []).map((a) => ({ attempt: a.attempt, error: a.message.split('\n').slice(0, 3).join('\n') })),
     // fromAttempt matters when retries happened: the latest snapshot may be from an earlier attempt.
     pageSnapshot: snapshot ? { excerpt: snapshot.text, selection: snapshot.strategy, truncated: snapshot.truncated, fromAttempt: artifacts.pageSnapshot.attempt } : null,
-    source,
+    // Code snippets (spec line, page-object methods, helpers), innermost first.
+    source: sourceEvidence.snippets,
+    code: {
+      failingLocation: sourceEvidence.failingLocation,
+      failingTestLine: sourceEvidence.failingTestLine,
+      testDeclaration: sourceEvidence.testDeclaration,
+      callPath: sourceEvidence.callPath,
+      expectedRequests: sourceEvidence.expectedRequests,
+      unavailable: sourceEvidence.unavailable,
+    },
+    network,
+    browser: {
+      available: Boolean(trace),
+      reason: trace ? null : (network.reason || 'the trace has no browser event log'),
+      consoleErrors: trace ? trace.consoleErrors : [],
+      pageErrors: trace ? trace.pageErrors : [],
+      failedResources: trace ? trace.failedResources : [],
+      pageMessages: messages,
+    },
+    diagnosis,
     ruleSignals: (options.ruleSignals || []).map((s) => ({ category: s.category, rule: s.rule, weight: s.weight, detail: s.detail })),
     media: {
       screenshot: screenshotDecision(failure, artifacts, snapshot),
       video: { available: Boolean(artifacts.video), sent: false },
-      trace: { available: Boolean(artifacts.trace), sent: false },
+      trace: { available: Boolean(artifacts.trace), sent: false, readForNetworkEvidence: Boolean(network.available || trace), fromAttempt: artifacts.traceEvidence ? artifacts.traceEvidence.attempt : null, source: network.source || null },
     },
     truncation: {
       error: error.truncated,
@@ -182,4 +208,4 @@ function buildEvidence(failure, artifacts, options = {}) {
   return { evidence: value, redactions: counts };
 }
 
-module.exports = { buildEvidence, snapshotExcerpt, locatorTerms, pageObjectFrames, LIMITS };
+module.exports = { buildEvidence, snapshotExcerpt, locatorTerms, pageMessages, LIMITS };

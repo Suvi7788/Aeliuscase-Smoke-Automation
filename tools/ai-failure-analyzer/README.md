@@ -99,9 +99,9 @@ All in `ai-analysis/` at the repository root. The folder is git-ignored: reports
 
 | File | Contents |
 |---|---|
-| `analysis.md` | Read this one: summary, failures grouped by likely cause, evidence, recommended action, links to screenshots, traces and the page snapshot |
-| `analysis.json` | The same, for scripts and later phases |
-| `last-run.json` | Written by the npm test commands: the outcome of the last run and its analysis |
+| `analysis.md` | Read this one. In order: execution summary; failure groups (case types, common failing location, the steps that reached it, differences, whether the failures are likely connected, evidence coverage and shared HTTP failures); evidence availability by test (trace, network, console, HTTP failures, missing evidence and why); each failure (location, failing step, call path, expected request, artifacts); then per group the source code, API and network evidence, browser errors, confirmed facts and observations, possible explanations (marked unconfirmed), recommended next investigation and missing evidence; finally limitations |
+| `analysis.json` | The same, for scripts and later phases (schema 4: `groups[].context`, `groups[].diagnosis`, `groups[].evidence`, `groups[].evidenceCoverage`, `failures[].code`, `failures[].diagnostics`, `evidenceAvailability`, `traceSummaries`) |
+| `last-run.json` | Written by the npm test commands: the outcome of the last run and its analysis, and what happened to the traces (`traceRetention`) |
 
 Screenshots, videos and traces stay where Playwright puts them (`test-results/`, `playwright-report/`); the reports link to them.
 
@@ -128,6 +128,37 @@ UNKNOWN means "not enough evidence to decide", **not** "no problem" and not "pro
 
 The report gives the reason, the best candidate category and its score ("Score", not "confidence"), so you can see which way the evidence leant. Investigate these yourself.
 
+### Evidence and diagnosis
+
+For each failure group the report collects, for its representative test:
+
+- **Source code** along the call path from the stack (spec step, page-object methods, helpers), each snippet kept inside its own test or method, with the selectors, assertions and network waits in it. A page-object method called on the failing line but not on the stack (for example `expect(ledger.totalCell())`) is shown too. The **failing step** is reported separately from the line the test is declared on.
+- **The request the code was waiting for**, when it waited for one: the HTTP method and URL pattern passed to the wait, and where they were passed in.
+- **API and network** activity from the test's trace, when there is one: method, host, path (record ids masked as `{id}`), parameter names, status, failure text, and for failed API calls the error fields of the response (`message`, `errors`, `title`...). Whether the expected request was sent, sent with another method, or not sent, and requests to the same API area.
+- **Browser**: console errors, uncaught page errors, failed resources, and alert, warning and validation messages from the page snapshot.
+- **Diagnosis**: confirmed facts, observations, possible explanations (each marked unconfirmed, with what it rests on), recommended next steps and missing evidence. It never changes the category: classification stays with the rules and guardrails.
+
+**Network and console evidence needs a trace.** `playwright.config.js` uses `trace: { mode: 'retain-on-first-failure', screenshots: false }`: every test's first attempt is recorded, the trace is kept only if that attempt fails, and retries are not recorded. So a failed test has exactly one trace, from its first failure, with or without retries, and a passed test leaves none. Retries, screenshots and videos are unchanged.
+
+The analyzer reads, for every failed test, the trace of its earliest failed attempt that has one. Traces from runs made with other settings still work: `on-first-retry` (retry 1) and `on` or `retain-on-failure` (attempt 0 is used, later attempts are only listed, never mixed in). When a test has no trace, the report says why (not recorded, listed but deleted, unreadable, no network log). To trace a single test by hand: `npm run test:uat -- tests/caseTypes/books.spec.js:77 --trace on`.
+
+### Keeping or removing raw traces (`KEEP_TRACES`)
+
+A raw `trace.zip` is a full recording: request and response bodies, request headers (including the session cookie or token) and DOM snapshots with case data. The reports only ever contain the redacted summary. The raw file stays in `test-results/`, and Playwright's HTML report keeps a copy in `playwright-report/data/`; both folders are git-ignored.
+
+| `KEEP_TRACES` | After `npm run test:*` |
+|---|---|
+| not set, `1`, `true`, `yes` (default) | raw traces kept |
+| `0`, `false`, `no` | after a **successful** analysis, each analysed trace is replaced by a redacted `trace.summary.json` next to it, and its HTML-report copy is removed. A later analysis of the same results reads the summary |
+
+A trace is never removed when the analysis fails or is skipped, when its summary could not be written or read back, when the file changed after it was summarised (SHA-1 check), or when it lies outside `test-results/`. Traces of flaky tests (failed, then passed on retry) are not analysed and are kept. `last-run.json` lists what was removed and what was kept and why. CI runs Playwright directly, not through these scripts, so `KEEP_TRACES` doesn't apply there: the pipeline uploads `test-results/` (with the raw traces of failed tests) as an artifact.
+
+```powershell
+$env:KEEP_TRACES = "0"; npm run test:uat -- --grep "@smoke"; Remove-Item Env:KEEP_TRACES
+```
+
+For groups, every member's call path is compared: the report says whether they failed at the same line, through the same steps, waiting for the same request, and for which case types (the `[PI]`, `[WCAB]` labels in test titles). Sharing an error message is never taken as proof of a shared cause.
+
 ## How it works
 
 ```
@@ -137,11 +168,17 @@ results.xml -> parse -> artifacts -> rules -> groups -> evidence (redacted) -> p
 | File | Role |
 |---|---|
 | `lib/parse-junit.js` | Failures, retries ("Retry #N" blocks), stdout, attachment paths and flaky tests |
-| `lib/artifacts.js` | Screenshot, page snapshot, trace and video for each failure, including `-retryN` folders; Windows, Linux and absolute paths |
+| `lib/artifacts.js` | Screenshot, page snapshot, trace (earliest failed attempt), saved trace summary and video for each failure, including `-retryN` folders; Windows, Linux and absolute paths |
 | `lib/rules.js` | Pattern-based signals: each points at a category with a weight |
 | `lib/cluster.js` | Groups the same error (values, URLs and numbers ignored); a group with 5+ tests across 3+ spec files counts as widespread |
-| `lib/evidence.js` | Text evidence for one test per group: error, call log, relevant page-snapshot lines, source code at the failing line and page-object frames, retry history |
-| `lib/redact.js` | Removes credentials, tokens, emails, phone numbers, SSNs, card numbers and the pipeline's own credential values |
+| `lib/evidence.js` | Text evidence for one test per group: error, call log, relevant page-snapshot lines and page messages, retry history; brings in the modules below |
+| `lib/source.js` | Call path from the stack, snippets within the enclosing function, selectors, assertions, network waits, related helpers, the expected request |
+| `lib/trace.js`, `lib/zip.js` | Reads a Playwright `trace.zip` (no extra dependency): requests, statuses, short error messages, console and page errors; never headers, cookies or request bodies. Writes and reads the redacted `trace.summary.json` |
+| `lib/trace-evidence.js` | Per failed test: the first failed attempt's trace (or its saved summary), network and console availability with reasons, HTTP failures; per group: evidence coverage |
+| `lib/trace-retention.js` | `KEEP_TRACES`: removes verified, analysed raw traces after a successful analysis |
+| `lib/diagnosis.js` | Facts, observations, unconfirmed explanations, next steps and missing evidence |
+| `lib/group-context.js` | What a failure group's tests share and where they differ; a cautious connection assessment |
+| `lib/redact.js` | Removes credentials, tokens (including OAuth `access_token`/`refresh_token` keys), whole cookie and authorization headers, emails, phone numbers, SSNs, card numbers and the pipeline's own credential values |
 | `lib/guardrails.js` | Same rules for every provider: below 0.6 is UNKNOWN; close scores are UNKNOWN; an application defect needs 0.75 **and** direct evidence (an error shown by the app or an HTTP 500) |
 | `lib/analyze.js` | Orchestration; refuses to send evidence that redaction would still change |
 | `lib/execution.js` | Run-level diagnosis from Playwright's exit code, console output and JUnit status: global setup and teardown, configuration, test loading, no tests, crashes |
@@ -151,9 +188,9 @@ results.xml -> parse -> artifacts -> rules -> groups -> evidence (redacted) -> p
 
 ## Data sent to a provider
 
-- **Text only.** That means the error, call log, an excerpt of the page snapshot with its selection and truncation stated, source snippets, retry history and rule signals.
+- **Text only.** That means the error, call log, an excerpt of the page snapshot with its selection and truncation stated, source snippets and the call path, the network and browser summary, the diagnosis, the group context, retry history and rule signals.
 - **Screenshots** are only flagged as `available` / `recommended`, never attached in this phase.
-- **Videos and traces** are listed as present, never sent.
+- **Videos and traces** are never sent. A trace is read locally for the network and browser summary only: request method, host, masked path, parameter names (not values), status, failure text, the error fields of failed API responses, console errors and page errors. Headers, cookies, request bodies and successful response bodies are never read.
 - **Redaction:** all of it is redacted first, and the analyzer checks the request again just before the provider call.
 
 ## Adding a real provider (later phase)

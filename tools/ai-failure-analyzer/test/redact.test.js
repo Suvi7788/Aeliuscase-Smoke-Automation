@@ -70,3 +70,25 @@ test('redactDeep walks objects and arrays and sums counts', () => {
   assert.deepEqual(value, { a: '[REDACTED:EMAIL]', b: ['call [REDACTED:PHONE]', { c: '[REDACTED:EMAIL]' }], n: 3 });
   assert.deepEqual(counts, { EMAIL: 2, PHONE: 1 });
 });
+
+test('removes whole cookie and authorization headers, and OAuth-style token keys', () => {
+  const input = [
+    'Cookie: session=abc123def; theme=dark; .AspNetCore.Identity.Application=CfDJ8xyz',
+    'set-cookie: id=supersecretvalue; HttpOnly; Secure',
+    'Authorization: Negotiate YIIGfAYGKwYBBQUCoIIGcDCCBmyg',
+    '{"authorization": "Basic dXNlcjpwYXNz"}',
+    '{"access_token":"abc.def.ghi","refresh_token":"zzz999","id_token":"q.r.s"}',
+    'POST /connect/token client_secret=s3cr3tvalue&recaptcha_token=03AFcWeA',
+    'GET /api/x?caseId=7&access_token=tok123&api_key=k456&jwt=j789',
+  ].join('\n');
+  const { text, counts } = redact(input, none);
+  for (const secret of ['abc123def', 'CfDJ8xyz', 'theme=dark', 'supersecretvalue', 'YIIGfAYG', 'dXNlcjpwYXNz', 'abc.def.ghi', 'zzz999', 'q.r.s', 's3cr3tvalue', '03AFcWeA', 'tok123', 'k456', 'j789']) {
+    assert.ok(!text.includes(secret), `"${secret}" should be redacted`);
+  }
+  assert.equal(counts.COOKIE_HEADER, 2);
+  assert.ok(counts.AUTH_HEADER >= 1);
+  assert.match(text, /caseId=7/, 'harmless parameters stay');
+  const again = redact(text, none);
+  assert.equal(again.text, text, 'header redaction is idempotent');
+  assert.deepEqual(again.counts, {});
+});

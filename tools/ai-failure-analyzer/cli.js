@@ -21,6 +21,8 @@ const HELP = `Usage: node tools/ai-failure-analyzer/cli.js [options]
   --execution <file>      execution diagnosis written by run-local.js, added to the report
   --execution-only        no usable test results: report the execution diagnosis only
   --strict                exit 1 when the analysis itself fails (default: never fail)
+  --write-trace-summaries save a redacted trace.summary.json next to each trace that was read
+                          (run-local.js uses it with KEEP_TRACES=0, before removing raw traces)
   -h, --help
 `;
 
@@ -38,6 +40,7 @@ async function main() {
       execution: { type: 'string' },
       'execution-only': { type: 'boolean', default: false },
       strict: { type: 'boolean', default: false },
+      'write-trace-summaries': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -57,6 +60,7 @@ async function main() {
       provider: values.provider,
       providerOptions: values.overrides ? { overrides: path.resolve(values.overrides) } : {},
       maxGroups: Number(values['max-groups']),
+      writeTraceSummaries: values['write-trace-summaries'],
     });
     if (execution && !values['execution-only']) {
       result.mode = 'tests';

@@ -21,12 +21,16 @@
 //   SKIP_FAILURE_ANALYSIS=1  run Playwright only: no analysis, reports and last-run.json left as they are
 //   TEST_LOCAL_RESULTS       results file Playwright writes      (default: results.xml in the current folder)
 //   TEST_LOCAL_OUT           report folder                       (default: ai-analysis in the current folder)
+//   KEEP_TRACES=0            after a successful analysis, remove each raw trace.zip (and its copy in the
+//                            HTML report) once its redacted trace.summary.json is saved. Default: keep.
+//                            Traces are always kept when the analysis fails or is skipped.
 
 const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { parseJunitFile } = require('./lib/parse-junit');
 const { diagnoseExecution } = require('./lib/execution');
+const { traceRetentionMode, removeAnalysedTraces } = require('./lib/trace-retention');
 
 const ANALYZER_CLI = path.join(__dirname, 'cli.js');
 const REPORT_FILES = ['analysis.json', 'analysis.md'];
@@ -243,6 +247,7 @@ function analyseRun({ cwd, env, argv, run, resultsFile, outDir, startedAt, befor
     args: argv,
   });
   const testMode = junit.ok && junit.summary.tests > 0;
+  const retention = traceRetentionMode(env);
 
   fs.mkdirSync(outDir, { recursive: true });
   const executionInput = path.join(outDir, EXECUTION_INPUT);
@@ -252,6 +257,7 @@ function analyseRun({ cwd, env, argv, run, resultsFile, outDir, startedAt, befor
   const analyzerArgs = [ANALYZER_CLI, '--execution', executionInput, '--out', outDir, '--strict'];
   if (testMode) analyzerArgs.push('--results', resultsFile);
   else analyzerArgs.push('--execution-only');
+  if (testMode && retention.mode === 'remove-after-analysis') analyzerArgs.push('--write-trace-summaries');
   let analysis;
   try {
     analysis = spawnSync(process.execPath, analyzerArgs, { cwd, env, stdio: 'inherit' });
@@ -263,7 +269,7 @@ function analyseRun({ cwd, env, argv, run, resultsFile, outDir, startedAt, befor
 
   if (analyzerExitCode !== 0) {
     removeStaleReports(outDir);
-    writeStatus(outDir, { ...status, execution: executionStatus, analysis: 'failed', analyzerExitCode });
+    writeStatus(outDir, { ...status, execution: executionStatus, analysis: 'failed', analyzerExitCode, traceRetention: { mode: retention.mode, removed: 0, note: 'the analysis failed: every trace was kept' } });
     banner(process.stderr, [
       `Failure analysis FAILED (analyzer exit code ${analyzerExitCode}); see the message above.`,
       '  No reports were produced for this run. The test results themselves are unaffected:',
@@ -273,7 +279,14 @@ function analyseRun({ cwd, env, argv, run, resultsFile, outDir, startedAt, befor
   }
 
   const mode = testMode ? 'tests' : 'execution-only';
-  writeStatus(outDir, { ...status, execution: executionStatus, analysis: 'completed', mode, reports: REPORT_FILES });
+  // Only now, after a successful analysis, may raw traces be removed (KEEP_TRACES=0).
+  let traceRetention = { mode: retention.mode, removed: 0, note: retention.note };
+  if (retention.mode === 'remove-after-analysis' && testMode) {
+    const reportDir = path.resolve(cwd, env.PLAYWRIGHT_HTML_OUTPUT_DIR || env.PLAYWRIGHT_HTML_REPORT || 'playwright-report');
+    const r = removeAnalysedTraces({ analysisFile: path.join(outDir, 'analysis.json'), artifactsRoot: path.dirname(resultsFile), reportDir });
+    traceRetention = { mode: retention.mode, removed: r.removed.length, removedTraces: r.removed, reportCopiesRemoved: r.reportCopiesRemoved, kept: r.kept, note: retention.note };
+  }
+  writeStatus(outDir, { ...status, execution: executionStatus, analysis: 'completed', mode, reports: REPORT_FILES, traceRetention });
   const outRel = path.relative(cwd, outDir) || '.';
   const headline = execution.category === 'PASSED' || execution.category === 'TESTS_FAILED'
     ? `Playwright exit code ${playwrightExitCode}${playwrightExitCode === 0 ? '' : ' (FAILED)'}: ${countsOf(junit.summary || { tests: 0, passed: 0, failed: 0, flaky: 0, skipped: 0 })}`
@@ -285,6 +298,9 @@ function analyseRun({ cwd, env, argv, run, resultsFile, outDir, startedAt, befor
   if (!junit.ok) lines.push(`  JUnit report: ${junit.reason}.`);
   if (testMode && execution.category !== 'PASSED' && execution.category !== 'TESTS_FAILED') lines.push(`  Also: ${execution.label} (${countsOf(junit.summary)}).`);
   lines.push(`Failure analysis: ${path.join(outRel, 'analysis.md')} (and analysis.json)`);
+  if (traceRetention.mode === 'remove-after-analysis' && testMode) {
+    lines.push(`Traces (KEEP_TRACES=0): ${traceRetention.removed} removed after analysis, redacted summaries kept${traceRetention.kept.length ? `; ${traceRetention.kept.length} kept (see last-run.json)` : ''}`);
+  }
   banner(process.stdout, lines);
 }
 

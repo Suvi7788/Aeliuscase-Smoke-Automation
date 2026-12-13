@@ -1,0 +1,2 @@
+# The repository ignores results.xml (local run output); this one is a hand-written test fixture.
+!results.xml
